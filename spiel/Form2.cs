@@ -141,9 +141,9 @@ namespace spiel
             else
             {
                 correctStreak = 0;
-                answerReview.Add("Frage: " + frage.Text + "" + Environment.NewLine + "Ihre Antwort: " +
+                answerReview.Add("Frage: " + frage.Text + Environment.NewLine + "Ihre Antwort: " +
                     (selectedButton == null ? "Keine Antwort" : selectedButton.Text) +
-                    "" + Environment.NewLine + "Richtige Antwort: " + answerButtons[correctAnswerIndex].Text);
+                    Environment.NewLine + "Richtige Antwort: " + answerButtons[correctAnswerIndex].Text);
             }
 
             LoadNextQuestion();
@@ -181,8 +181,8 @@ namespace spiel
             {
                 questionTimer.Stop();
                 correctStreak = 0;
-                answerReview.Add("Frage: " + frage.Text + "" + Environment.NewLine + "Ihre Antwort: Zeit abgelaufen" +
-                    "" + Environment.NewLine + "Richtige Antwort: " + answerButtons[correctAnswerIndex].Text);
+                answerReview.Add("Frage: " + frage.Text + Environment.NewLine + "Ihre Antwort: Zeit abgelaufen" +
+                    Environment.NewLine + "Richtige Antwort: " + answerButtons[correctAnswerIndex].Text);
                 MessageBox.Show("Zeit abgelaufen! Die richtige Antwort wurde nicht gewertet.",
                     "Zeit vorbei", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 LoadNextQuestion();
@@ -218,8 +218,8 @@ namespace spiel
             skipUsed = true;
             skipButton.Enabled = false;
             questionTimer.Stop();
-            answerReview.Add("Frage: " + frage.Text + "" + Environment.NewLine + "Ihre Antwort: Übersprungen" +
-                "" + Environment.NewLine + "Richtige Antwort: " + answerButtons[correctAnswerIndex].Text);
+            answerReview.Add("Frage: " + frage.Text + Environment.NewLine + "Ihre Antwort: Übersprungen" +
+                Environment.NewLine + "Richtige Antwort: " + answerButtons[correctAnswerIndex].Text);
             correctStreak = 0;
             LoadNextQuestion();
         }
@@ -262,13 +262,12 @@ namespace spiel
                       ORDER BY id;", connection))
                 {
                     command.Parameters.AddWithValue("@id", questionId);
-                    connection.Open();
                     using (var reader = command.ExecuteReader())
                     {
                         while (reader.Read())
                             answers.Add(new KeyValuePair<string, bool>(
-                                reader.GetString("antwort_text"),
-                                reader.GetBoolean("richtige_antwort")));
+                                reader.GetString(0),
+                                reader.GetBoolean(1)));
                     }
                 }
 
@@ -348,7 +347,7 @@ namespace spiel
 
             try
             {
-                using (var connection = new MySqlConnection(Options.ConnectionString))
+                using (var connection = Database.OpenConnection())
                 using (var command = new SQLiteCommand(
                     @"INSERT INTO ergebnis (ergebnis, spieler_id, richtige_antworten, fragen_gesamt, beste_serie, achievement, region, typ) VALUES (@ergebnis, @spielerId, @correctAnswers, @totalQuestions, @bestStreak, @achievement, @region, @typ);",
                     connection))
@@ -361,7 +360,6 @@ namespace spiel
                     command.Parameters.AddWithValue("@achievement", GetAchievement());
                     command.Parameters.AddWithValue("@region", Options.region ?? "");
                     command.Parameters.AddWithValue("@typ", Options.typ ?? "");
-                    connection.Open();
                     command.ExecuteNonQuery();
                 }
 
