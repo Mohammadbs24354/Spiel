@@ -53,6 +53,7 @@ jobs:
           if (!(Test-Path "$out/spiel.exe")) { throw "Release EXE was not produced." }
           New-Item -ItemType Directory -Force -Path "dist/Spiel" | Out-Null
           Copy-Item "$out/*" "dist/Spiel/" -Recurse -Force
+          Remove-Item "dist/Spiel/spiel.pdb" -ErrorAction SilentlyContinue
           @(
             "Spiel - Offline Windows Build",
             "",
