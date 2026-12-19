@@ -18,7 +18,7 @@ namespace spiel
         public static void Initialize()
         {
             Directory.CreateDirectory(DatabaseDirectory);
-            if (!File.Exists(DatabasePath)) SQLiteConnection.CreateFile(DatabasePath);
+            if (!File.Exists(DatabasePath)) File.WriteAllBytes(DatabasePath, new byte[0]);
             using (var connection = OpenConnection())
             {
                 ExecuteResource(connection, "spiel.Data.schema.sql");
