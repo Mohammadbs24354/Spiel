@@ -21,7 +21,7 @@ namespace spiel
             {
                 try
                 {
-                    Database.Initialize();
+                    InitializeDatabase();
                     File.WriteAllText(Path.Combine(applicationDirectory, "self-test-success.txt"),
                         "SQLite initialization completed.");
                     Environment.Exit(0);
@@ -40,7 +40,7 @@ namespace spiel
 
             try
             {
-                Database.Initialize();
+                InitializeDatabase();
             }
             catch (Exception ex)
             {
@@ -53,6 +53,11 @@ namespace spiel
             }
 
             Application.Run(new Form1());
+        }
+
+        private static void InitializeDatabase()
+        {
+            Database.Initialize();
         }
     }
 }
