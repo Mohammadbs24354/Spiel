@@ -22,6 +22,13 @@ jobs:
         run: nuget restore spiel/spiel.csproj -PackagesDirectory spiel/packages
       - name: Build Release
         run: msbuild spiel/spiel.csproj /m /p:Configuration=Release /p:RestorePackages=false
+      - name: Smoke test local SQLite database
+        shell: pwsh
+        run: |
+          & "spiel/bin/Release/spiel.exe" --self-test
+          if ($LASTEXITCODE -ne 0) { throw "SQLite initialization smoke test failed." }
+          & "spiel/bin/Release/spiel.exe" --self-test
+          if ($LASTEXITCODE -ne 0) { throw "SQLite persistence/restart smoke test failed." }
       - name: Prepare offline portable package
         shell: pwsh
         run: |
