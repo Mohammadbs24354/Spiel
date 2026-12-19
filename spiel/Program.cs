@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Windows.Forms;
 
 namespace spiel
@@ -18,6 +19,8 @@ namespace spiel
                 Database.Initialize();
                 if (selfTest)
                 {
+                    string successPath = Path.Combine(Path.GetTempPath(), "Spiel-self-test-success.txt");
+                    File.WriteAllText(successPath, "SQLite initialization completed.");
                     Environment.ExitCode = 0;
                     return;
                 }
@@ -26,6 +29,8 @@ namespace spiel
             {
                 if (selfTest)
                 {
+                    string errorPath = Path.Combine(Path.GetTempPath(), "Spiel-self-test-error.txt");
+                    File.WriteAllText(errorPath, ex.ToString());
                     Environment.ExitCode = 1;
                     return;
                 }
