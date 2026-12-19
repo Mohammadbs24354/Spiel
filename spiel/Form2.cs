@@ -137,7 +137,7 @@ namespace spiel
 
             try
             {
-                using (var connection = new MySqlConnection(ConnectionString))
+                using (var connection = new MySqlConnection(Options.ConnectionString))
                 using (var command = new MySqlCommand(
                     "INSERT INTO ergebnis (ergebnis, spieler_id) VALUES (@ergebnis, @spielerId);",
                     connection))
