@@ -13,6 +13,7 @@ namespace spiel
         private const int SecondsPerQuestion = 20;
         private readonly Random random = new Random();
         private readonly Button[] answerButtons;
+        private readonly bool[] fiftyFiftyHidden = new bool[4];
         private readonly List<int> questionOrder = new List<int>();
         private readonly Timer questionTimer = new Timer();
         private int currentQuestionIndex;
@@ -150,8 +151,7 @@ namespace spiel
 
             gamePaused = !gamePaused;
             questionTimer.Enabled = !gamePaused;
-            foreach (Button button in answerButtons)
-                button.Enabled = !gamePaused && (button.Enabled || !fiftyFiftyUsed);
+            
             if (gamePaused)
             {
                 foreach (Button button in answerButtons)
@@ -162,8 +162,8 @@ namespace spiel
             else
             {
                 pauseButton.Text = "Pause";
-                foreach (Button button in answerButtons)
-                    button.Enabled = true;
+                for (int i = 0; i < answerButtons.Length; i++)
+                    answerButtons[i].Enabled = !fiftyFiftyHidden[i];
                 UpdateTimerLabel();
             }
         }
@@ -194,7 +194,10 @@ namespace spiel
                 .ToList();
 
             foreach (int index in wrongIndices)
+            {
+                fiftyFiftyHidden[index] = true;
                 answerButtons[index].Enabled = false;
+            }
 
             fiftyFiftyUsed = true;
             fiftyFiftyButton.Enabled = false;
@@ -277,6 +280,7 @@ namespace spiel
 
                 for (int i = 0; i < answerButtons.Length; i++)
                 {
+                    fiftyFiftyHidden[i] = false;
                     answerButtons[i].Text = answers[i].Key;
                     answerButtons[i].Enabled = true;
                     if (answers[i].Value)
