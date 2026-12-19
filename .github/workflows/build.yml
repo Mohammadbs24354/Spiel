@@ -1,4 +1,4 @@
-name: Build Windows Forms app
+name: Build and package Windows Forms app
 
 on:
   push:
@@ -16,16 +16,38 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Restore NuGet packages
-        run: nuget restore spiel/spiel.csproj
+      - name: Set up MSBuild
+        uses: microsoft/setup-msbuild@v2
 
-      - name: Build .NET Framework project
+      - name: Restore NuGet packages
+        run: nuget restore spiel/spiel.csproj -PackagesDirectory spiel/packages
+
+      - name: Build Release
+        run: msbuild spiel/spiel.csproj /m /p:Configuration=Release /p:RestorePackages=false
+
+      - name: Prepare portable package
         shell: pwsh
         run: |
-          $msbuild = "$env:ProgramFiles\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\MSBuild.exe"
-          if (!(Test-Path $msbuild)) {
-            $msbuild = "$env:ProgramFiles\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe"
-          }
-          if (!(Test-Path $msbuild)) { $msbuild = "msbuild" }
-          & $msbuild spiel/spiel.csproj /m /p:Configuration=Release /p:RestorePackages=false
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $out = "spiel/bin/Release"
+          if (!(Test-Path "$out/spiel.exe")) { throw "Release EXE was not produced." }
+          New-Item -ItemType Directory -Force -Path "dist/Spiel" | Out-Null
+          Copy-Item "$out/*" "dist/Spiel/" -Recurse -Force
+          Copy-Item "spiel.sql" "dist/Spiel/spiel.sql" -Force
+          @(
+            "Spiel - Portable Windows Build",
+            "",
+            "1. Install .NET Framework 4.7.2 or newer if it is not already installed.",
+            "2. Install and start MySQL/MariaDB.",
+            "3. Create/import the database using spiel.sql (the dump creates the schema/data).",
+            "4. Adjust spiel.exe.config and set the MySQL username/password.",
+            "5. Run spiel.exe."
+          ) | Set-Content "dist/Spiel/README.txt" -Encoding UTF8
+          Compress-Archive -Path "dist/Spiel/*" -DestinationPath "dist/Spiel-Portable.zip" -Force
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Spiel-Windows-Portable
+          path: dist/Spiel-Portable.zip
+          if-no-files-found: error
+          retention-days: 30
