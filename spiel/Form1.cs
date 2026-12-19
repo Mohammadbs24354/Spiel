@@ -7,7 +7,7 @@ namespace spiel
 {
     public partial class Form1 : Form
     {
-        public Form1() { InitializeComponent(); start.Enabled = false; result.Click += result_Click; }
+        public Form1() { InitializeComponent(); start.Enabled = false; result.Click += result_Click; stats.Click += stats_Click; }
         private void label1_Click(object sender, EventArgs e) { }
         private void label3_Click(object sender, EventArgs e) { }
         private void radioButton1_CheckedChanged(object sender, EventArgs e) { }
@@ -31,6 +31,64 @@ namespace spiel
             }
             catch (Exception ex) { MessageBox.Show("Die Ergebnisse konnten nicht geladen werden: " + ex.Message, "Speicherfehler", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         }
+
+        private void stats_Click(object sender, EventArgs e)
+        {
+            string playerName = name.Text.Trim();
+            if (playerName.Length == 0)
+            {
+                MessageBox.Show("Bitte geben Sie zuerst Ihren Spielernamen ein.", "Meine Statistik",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                name.Focus();
+                return;
+            }
+
+            try
+            {
+                using (var connection = Database.OpenConnection())
+                using (var command = new SQLiteCommand(
+                    @"SELECT COUNT(*), COALESCE(MAX(e.ergebnis), 0), COALESCE(AVG(e.ergebnis), 0),
+                             COALESCE(SUM(e.richtige_antworten), 0), COALESCE(SUM(e.fragen_gesamt), 0)
+                      FROM ergebnis e
+                      INNER JOIN spieler s ON s.id = e.spieler_id
+                      WHERE s.name = @name COLLATE NOCASE;", connection))
+                {
+                    command.Parameters.AddWithValue("@name", playerName);
+                    using (var reader = command.ExecuteReader())
+                    {
+                        reader.Read();
+                        int games = reader.GetInt32(0);
+                        if (games == 0)
+                        {
+                            MessageBox.Show("Für " + playerName + " gibt es noch keine gespeicherten Spiele.",
+                                "Meine Statistik", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            return;
+                        }
+
+                        int best = reader.GetInt32(1);
+                        double average = reader.GetDouble(2);
+                        long correct = reader.GetInt64(3);
+                        long total = reader.GetInt64(4);
+                        double accuracy = total == 0 ? 0 : (double)correct * 100.0 / total;
+
+                        MessageBox.Show(
+                            "Spieler: " + playerName + Environment.NewLine +
+                            "Gespielte Runden: " + games + Environment.NewLine +
+                            "Beste Punktzahl: " + best + Environment.NewLine +
+                            "Durchschnitt: " + average.ToString("0.0") + Environment.NewLine +
+                            "Richtige Antworten: " + correct + "/" + total + Environment.NewLine +
+                            "Trefferquote: " + accuracy.ToString("0.0") + "%",
+                            "Meine Statistik", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Die Statistik konnte nicht geladen werden: " + ex.Message,
+                    "Speicherfehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
         private void start_Click(object sender, EventArgs e)
         {
             string playerName = name.Text.Trim();
