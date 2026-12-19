@@ -48,6 +48,67 @@ namespace spiel
                 }
             }
         }
+
+        public static void RunSelfTest()
+        {
+            using (var connection = OpenConnection())
+            using (var transaction = connection.BeginTransaction())
+            {
+                int playerId;
+                using (var insertPlayer = new SQLiteCommand(
+                    "INSERT INTO spieler (name) VALUES (@name);", connection))
+                {
+                    insertPlayer.Transaction = transaction;
+                    insertPlayer.Parameters.AddWithValue("@name", "__spiel_smoke_test__");
+                    insertPlayer.ExecuteNonQuery();
+                }
+
+                using (var idCommand = new SQLiteCommand(
+                    "SELECT id FROM spieler WHERE name = @name COLLATE NOCASE;", connection))
+                {
+                    idCommand.Transaction = transaction;
+                    idCommand.Parameters.AddWithValue("@name", "__spiel_smoke_test__");
+                    playerId = Convert.ToInt32(idCommand.ExecuteScalar());
+                }
+
+                using (var insertResult = new SQLiteCommand(
+                    @"INSERT INTO ergebnis
+                      (ergebnis, spieler_id, richtige_antworten, fragen_gesamt, beste_serie, achievement, region, typ)
+                      VALUES (42, @playerId, 7, 10, 4, 'Wissensprofi', 'welt', 'land');", connection))
+                {
+                    insertResult.Transaction = transaction;
+                    insertResult.Parameters.AddWithValue("@playerId", playerId);
+                    insertResult.ExecuteNonQuery();
+                }
+
+                using (var statsCommand = new SQLiteCommand(
+                    @"SELECT COUNT(*), MAX(e.ergebnis), SUM(e.richtige_antworten), SUM(e.fragen_gesamt)
+                      FROM ergebnis e WHERE e.spieler_id = @playerId;", connection))
+                {
+                    statsCommand.Transaction = transaction;
+                    statsCommand.Parameters.AddWithValue("@playerId", playerId);
+                    using (var reader = statsCommand.ExecuteReader())
+                    {
+                        if (!reader.Read() || reader.GetInt32(0) != 1 ||
+                            reader.GetInt32(1) != 42 || reader.GetInt64(2) != 7 ||
+                            reader.GetInt64(3) != 10)
+                            throw new InvalidOperationException("Der lokale Ergebnis-/Statistiktest ist fehlgeschlagen.");
+                    }
+                }
+
+                using (var leaderboardCommand = new SQLiteCommand(
+                    "SELECT MAX(ergebnis) FROM ergebnis WHERE spieler_id = @playerId;", connection))
+                {
+                    leaderboardCommand.Transaction = transaction;
+                    leaderboardCommand.Parameters.AddWithValue("@playerId", playerId);
+                    if (Convert.ToInt32(leaderboardCommand.ExecuteScalar()) != 42)
+                        throw new InvalidOperationException("Der lokale Bestenlisten-Test ist fehlgeschlagen.");
+                }
+
+                transaction.Rollback();
+            }
+        }
+
         private static void ValidateSeed(SQLiteConnection connection)
         {
             long questions, answers;
