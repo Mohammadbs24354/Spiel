@@ -1,4 +1,4 @@
-using MySql.Data.MySqlClient;
+using System.Data.SQLite;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -141,9 +141,9 @@ namespace spiel
             else
             {
                 correctStreak = 0;
-                answerReview.Add("Frage: " + frage.Text + "\\nIhre Antwort: " +
+                answerReview.Add("Frage: " + frage.Text + "" + Environment.NewLine + "Ihre Antwort: " +
                     (selectedButton == null ? "Keine Antwort" : selectedButton.Text) +
-                    "\\nRichtige Antwort: " + answerButtons[correctAnswerIndex].Text);
+                    "" + Environment.NewLine + "Richtige Antwort: " + answerButtons[correctAnswerIndex].Text);
             }
 
             LoadNextQuestion();
@@ -181,8 +181,8 @@ namespace spiel
             {
                 questionTimer.Stop();
                 correctStreak = 0;
-                answerReview.Add("Frage: " + frage.Text + "\\nIhre Antwort: Zeit abgelaufen" +
-                    "\\nRichtige Antwort: " + answerButtons[correctAnswerIndex].Text);
+                answerReview.Add("Frage: " + frage.Text + "" + Environment.NewLine + "Ihre Antwort: Zeit abgelaufen" +
+                    "" + Environment.NewLine + "Richtige Antwort: " + answerButtons[correctAnswerIndex].Text);
                 MessageBox.Show("Zeit abgelaufen! Die richtige Antwort wurde nicht gewertet.",
                     "Zeit vorbei", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 LoadNextQuestion();
@@ -218,8 +218,8 @@ namespace spiel
             skipUsed = true;
             skipButton.Enabled = false;
             questionTimer.Stop();
-            answerReview.Add("Frage: " + frage.Text + "\\nIhre Antwort: Übersprungen" +
-                "\\nRichtige Antwort: " + answerButtons[correctAnswerIndex].Text);
+            answerReview.Add("Frage: " + frage.Text + "" + Environment.NewLine + "Ihre Antwort: Übersprungen" +
+                "" + Environment.NewLine + "Richtige Antwort: " + answerButtons[correctAnswerIndex].Text);
             correctStreak = 0;
             LoadNextQuestion();
         }
@@ -247,15 +247,15 @@ namespace spiel
             int questionId = Options.id[questionIndex];
             stageLabel.Text = "Stufe " + stage + " | Frage " + (currentQuestionIndex + 1) +
                 "/" + Math.Min(QuestionsPerGame, questionOrder.Count) + " | Punkte: " + scoreNumber;
-            progressBar.Value = Math.Min(progressBar.Maximum, currentQuestionIndex);
+            progressBar.Value = Math.Min(progressBar.Maximum, currentQuestionIndex + 1);
             frage.Text = Options.frage[questionIndex];
             correctAnswerIndex = -1;
 
             try
             {
                 var answers = new List<KeyValuePair<string, bool>>();
-                using (var connection = new MySqlConnection(Options.ConnectionString))
-                using (var command = new MySqlCommand(
+                using (var connection = Database.OpenConnection())
+                using (var command = new SQLiteCommand(
                     @"SELECT antwort_text, richtige_antwort
                       FROM antwort
                       WHERE frage_id = @id
@@ -349,12 +349,18 @@ namespace spiel
             try
             {
                 using (var connection = new MySqlConnection(Options.ConnectionString))
-                using (var command = new MySqlCommand(
-                    "INSERT INTO ergebnis (ergebnis, spieler_id) VALUES (@ergebnis, @spielerId);",
+                using (var command = new SQLiteCommand(
+                    @"INSERT INTO ergebnis (ergebnis, spieler_id, richtige_antworten, fragen_gesamt, beste_serie, achievement, region, typ) VALUES (@ergebnis, @spielerId, @correctAnswers, @totalQuestions, @bestStreak, @achievement, @region, @typ);",
                     connection))
                 {
                     command.Parameters.AddWithValue("@ergebnis", scoreNumber);
                     command.Parameters.AddWithValue("@spielerId", Options.playerId);
+                    command.Parameters.AddWithValue("@correctAnswers", correctAnswers);
+                    command.Parameters.AddWithValue("@totalQuestions", Math.Min(QuestionsPerGame, Options.numberOfQuestions));
+                    command.Parameters.AddWithValue("@bestStreak", bestStreak);
+                    command.Parameters.AddWithValue("@achievement", GetAchievement());
+                    command.Parameters.AddWithValue("@region", Options.region ?? "");
+                    command.Parameters.AddWithValue("@typ", Options.typ ?? "");
                     connection.Open();
                     command.ExecuteNonQuery();
                 }
