@@ -12,6 +12,7 @@ namespace spiel
         {
             InitializeComponent();
             start.Enabled = false;
+            result.Click += result_Click;
         }
 
         private void label1_Click(object sender, EventArgs e) { }
@@ -24,6 +25,44 @@ namespace spiel
         private void textBox1_TextChanged(object sender, EventArgs e)
         {
             start.Enabled = !string.IsNullOrWhiteSpace(name.Text);
+        }
+
+        private void result_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                var lines = new List<string>();
+                using (var connection = new MySqlConnection(Options.ConnectionString))
+                using (var command = new MySqlCommand(
+                    @"SELECT s.name, e.ergebnis
+                      FROM ergebnis e
+                      INNER JOIN spieler s ON s.id = e.spieler_id
+                      ORDER BY e.ergebnis DESC, e.id ASC
+                      LIMIT 10;", connection))
+                {
+                    connection.Open();
+                    using (var reader = command.ExecuteReader())
+                    {
+                        int position = 1;
+                        while (reader.Read())
+                        {
+                            lines.Add(position + ". " + reader.GetString("name") +
+                                " - " + reader.GetInt32("ergebnis") + " Punkte");
+                            position++;
+                        }
+                    }
+                }
+
+                MessageBox.Show(lines.Count == 0
+                    ? "Es liegen noch keine Ergebnisse vor."
+                    : string.Join(Environment.NewLine, lines),
+                    "Top 10 Ergebnisse", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Die Ergebnisse konnten nicht geladen werden: " + ex.Message,
+                    "Datenbankfehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void start_Click(object sender, EventArgs e)
@@ -51,12 +90,15 @@ namespace spiel
                 {
                     connection.Open();
 
-                    using (var playerCommand = new MySqlCommand(
-                        "INSERT INTO spieler (name) VALUES (@name); SELECT LAST_INSERT_ID();", connection))
+                    using (var insertPlayer = new MySqlCommand(
+                        "INSERT INTO spieler (name) VALUES (@name);", connection))
                     {
-                        playerCommand.Parameters.AddWithValue("@name", playerName);
-                        Options.playerId = Convert.ToInt32(playerCommand.ExecuteScalar());
+                        insertPlayer.Parameters.AddWithValue("@name", playerName);
+                        insertPlayer.ExecuteNonQuery();
                     }
+
+                    using (var idCommand = new MySqlCommand("SELECT LAST_INSERT_ID();", connection))
+                        Options.playerId = Convert.ToInt32(idCommand.ExecuteScalar());
 
                     Options.name = playerName;
                     Options.region = selectedRegion.Name;
