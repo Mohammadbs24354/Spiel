@@ -1,4 +1,5 @@
 using System;
+using System.Configuration;
 
 namespace spiel
 {
@@ -11,6 +12,18 @@ namespace spiel
         public static readonly string[] frage = new string[50];
         public static readonly int[] id = new int[50];
         public static int numberOfQuestions;
+
+        public static string ConnectionString
+        {
+            get
+            {
+                var setting = ConfigurationManager.ConnectionStrings["SpielDb"];
+                if (setting == null || string.IsNullOrWhiteSpace(setting.ConnectionString))
+                    throw new ConfigurationErrorsException(
+                        "Der Datenbankverbindungseintrag 'SpielDb' fehlt in der App.config.");
+                return setting.ConnectionString;
+            }
+        }
 
         public static void Reset()
         {
