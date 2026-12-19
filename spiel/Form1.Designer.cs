@@ -31,6 +31,7 @@
             this.label1 = new System.Windows.Forms.Label();
             this.start = new System.Windows.Forms.Button();
             this.result = new System.Windows.Forms.Button();
+            this.stats = new System.Windows.Forms.Button();
             this.name = new System.Windows.Forms.TextBox();
             this.capital = new System.Windows.Forms.RadioButton();
             this.label2 = new System.Windows.Forms.Label();
@@ -76,7 +77,7 @@
             this.result.Name = "result";
             this.result.Size = new System.Drawing.Size(129, 51);
             this.result.TabIndex = 2;
-            this.result.Text = "result";
+            this.result.Text = "Top 10";
             this.result.UseVisualStyleBackColor = true;
             // 
             // name
@@ -192,11 +193,22 @@
             this.typGroup.TabIndex = 16;
             this.typGroup.TabStop = false;
             // 
+            // stats
+            // 
+            this.stats.Font = new System.Drawing.Font("Microsoft Sans Serif", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.stats.Location = new System.Drawing.Point(430, 459);
+            this.stats.Name = "stats";
+            this.stats.Size = new System.Drawing.Size(129, 51);
+            this.stats.TabIndex = 17;
+            this.stats.Text = "Meine Statistik";
+            this.stats.UseVisualStyleBackColor = true;
+            // 
             // Form1
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(8F, 16F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(584, 539);
+            this.Controls.Add(this.stats);
             this.Controls.Add(this.typGroup);
             this.Controls.Add(this.regionGroup);
             this.Controls.Add(this.label3);
@@ -206,7 +218,7 @@
             this.Controls.Add(this.start);
             this.Controls.Add(this.label1);
             this.Name = "Form1";
-            this.Text = "Form1";
+            this.Text = "Spiel - Geografie Quiz";
             this.regionGroup.ResumeLayout(false);
             this.regionGroup.PerformLayout();
             this.typGroup.ResumeLayout(false);
@@ -221,6 +233,7 @@
         private System.Windows.Forms.Label label1;
         private System.Windows.Forms.Button start;
         private System.Windows.Forms.Button result;
+        private System.Windows.Forms.Button stats;
         private System.Windows.Forms.TextBox name;
         private System.Windows.Forms.RadioButton capital;
         private System.Windows.Forms.Label label2;
