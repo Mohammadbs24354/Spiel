@@ -46,6 +46,7 @@ namespace spiel
             }
 
             start.Enabled = false;
+            Options.Reset();
             try
             {
                 using (var connection = new MySqlConnection(ConnectionString))
@@ -59,7 +60,6 @@ namespace spiel
                         Options.playerId = Convert.ToInt32(playerCommand.ExecuteScalar());
                     }
 
-                    Options.Reset();
                     Options.name = playerName;
                     Options.region = selectedRegion.Name;
                     Options.typ = selectedType.Name;
