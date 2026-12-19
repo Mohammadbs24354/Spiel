@@ -363,8 +363,10 @@ namespace spiel
                     "Absolvierte Fragen: " + Math.Min(QuestionsPerGame, Options.numberOfQuestions) +
                     "\nErreichte Stufe: " + Math.Max(1, currentStage) +
                     "\nBeste Serie: " + bestStreak +
-                    "\nRichtige Antworten: " + correctAnswers + "/" + Math.min(QuestionsPerGame, Options.numberOfQuestions) +
-                    "\nAuszeichnung: " + GetAchievement(),
+                    "\nRichtige Antworten: " + correctAnswers + "/" + Math.Min(QuestionsPerGame, Options.numberOfQuestions) +
+                    "\nAuszeichnung: " + GetAchievement() +
+                    (answerReview.Count == 0 ? "\n\nPerfekt! Keine Fehler oder übersprungenen Fragen." :
+                        "\n\nFehler- und Übersprungene-Fragen-Review:\n" + string.Join("\n\n", answerReview)),
                     "Spiel beendet", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
