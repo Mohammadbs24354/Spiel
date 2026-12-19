@@ -8,8 +8,6 @@ namespace spiel
 {
     public partial class Form1 : Form
     {
-        private const string ConnectionString = "server=127.0.0.1;uid=root;pwd=;database=spiel;";
-
         public Form1()
         {
             InitializeComponent();
@@ -49,7 +47,7 @@ namespace spiel
             Options.Reset();
             try
             {
-                using (var connection = new MySqlConnection(ConnectionString))
+                using (var connection = new MySqlConnection(Options.ConnectionString))
                 {
                     connection.Open();
 
