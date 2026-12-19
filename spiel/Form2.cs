@@ -25,6 +25,10 @@ namespace spiel
         private bool fiftyFiftyUsed;
         private bool skipUsed;
         private bool gameFinished;
+        private bool gamePaused;
+        private int correctAnswers;
+        private ProgressBar progressBar;
+        private Button pauseButton;
         private Label stageLabel;
         private Label timerLabel;
         private Button fiftyFiftyButton;
@@ -60,6 +64,23 @@ namespace spiel
                 Location = new Point(300, 236),
                 Size = new Size(190, 42)
             };
+            pauseButton = new Button
+            {
+                Text = "Pause",
+                Location = new Point(300, 288),
+                Size = new Size(150, 38)
+            };
+            progressBar = new ProgressBar
+            {
+                Location = new Point(24, 105),
+                Size = new Size(730, 18),
+                Minimum = 0,
+                Maximum = Math.Max(1, Math.Min(QuestionsPerGame, Options.numberOfQuestions)),
+                Value = 0
+            };
+            frage.Location = new Point(frage.Location.X, 135);
+            Controls.Add(progressBar);
+            Controls.Add(pauseButton);
             Controls.Add(stageLabel);
             Controls.Add(timerLabel);
             Controls.Add(fiftyFiftyButton);
@@ -81,6 +102,7 @@ namespace spiel
 
             fiftyFiftyButton.Click += fiftyFiftyButton_Click;
             skipButton.Click += skipButton_Click;
+            pauseButton.Click += pauseButton_Click;
             questionTimer.Interval = 1000;
             questionTimer.Tick += questionTimer_Tick;
             score.Text = "0";
@@ -93,7 +115,7 @@ namespace spiel
 
         private void answerButton_Click(object sender, EventArgs e)
         {
-            if (gameFinished || correctAnswerIndex < 0 || currentQuestionIndex > QuestionsPerGame)
+            if (gameFinished || gamePaused || correctAnswerIndex < 0 || currentQuestionIndex > QuestionsPerGame)
                 return;
 
             Button selectedButton = sender as Button;
@@ -107,6 +129,7 @@ namespace spiel
                 bestStreak = Math.Max(bestStreak, correctStreak);
                 int comboBonus = correctStreak % 3 == 0 ? 2 : 0;
                 scoreNumber += points + comboBonus;
+                correctAnswers++;
                 score.Text = scoreNumber.ToString();
                 if (comboBonus > 0)
                     MessageBox.Show("Combo! Drei richtige Antworten in Folge: +2 Bonuspunkte.",
@@ -118,6 +141,31 @@ namespace spiel
             }
 
             LoadNextQuestion();
+        }
+
+        private void pauseButton_Click(object sender, EventArgs e)
+        {
+            if (gameFinished || correctAnswerIndex < 0)
+                return;
+
+            gamePaused = !gamePaused;
+            questionTimer.Enabled = !gamePaused;
+            foreach (Button button in answerButtons)
+                button.Enabled = !gamePaused && (button.Enabled || !fiftyFiftyUsed);
+            if (gamePaused)
+            {
+                foreach (Button button in answerButtons)
+                    button.Enabled = false;
+                pauseButton.Text = "Weiter";
+                timerLabel.Text = "Pausiert";
+            }
+            else
+            {
+                pauseButton.Text = "Pause";
+                foreach (Button button in answerButtons)
+                    button.Enabled = true;
+                UpdateTimerLabel();
+            }
         }
 
         private void questionTimer_Tick(object sender, EventArgs e)
@@ -136,7 +184,7 @@ namespace spiel
 
         private void fiftyFiftyButton_Click(object sender, EventArgs e)
         {
-            if (fiftyFiftyUsed || correctAnswerIndex < 0 || gameFinished)
+            if (fiftyFiftyUsed || correctAnswerIndex < 0 || gameFinished || gamePaused)
                 return;
 
             var wrongIndices = Enumerable.Range(0, answerButtons.Length)
@@ -154,7 +202,7 @@ namespace spiel
 
         private void skipButton_Click(object sender, EventArgs e)
         {
-            if (skipUsed || correctAnswerIndex < 0 || gameFinished)
+            if (skipUsed || correctAnswerIndex < 0 || gameFinished || gamePaused)
                 return;
 
             skipUsed = true;
@@ -186,6 +234,7 @@ namespace spiel
             int questionId = Options.id[questionIndex];
             stageLabel.Text = "Stufe " + stage + " | Frage " + (currentQuestionIndex + 1) +
                 "/" + Math.Min(QuestionsPerGame, questionOrder.Count) + " | Punkte: " + scoreNumber;
+            progressBar.Value = Math.Min(progressBar.Maximum, currentQuestionIndex);
             frage.Text = Options.frage[questionIndex];
             correctAnswerIndex = -1;
 
@@ -260,6 +309,16 @@ namespace spiel
             return 3;
         }
 
+        private string GetAchievement()
+        {
+            int total = Math.Min(QuestionsPerGame, Options.numberOfQuestions);
+            if (total > 0 && correctAnswers == total) return "Geografie-Meister";
+            if (bestStreak >= 5) return "Serien-Champion";
+            if (correctAnswers >= 7) return "Wissensprofi";
+            if (correctAnswers >= 4) return "Entdecker";
+            return "Anfänger";
+        }
+
         private void FinishGame()
         {
             if (gameFinished)
@@ -271,6 +330,7 @@ namespace spiel
                 button.Enabled = false;
             fiftyFiftyButton.Enabled = false;
             skipButton.Enabled = false;
+            pauseButton.Enabled = false;
 
             try
             {
