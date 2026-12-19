@@ -15,6 +15,7 @@ namespace spiel
         private readonly Button[] answerButtons;
         private readonly bool[] fiftyFiftyHidden = new bool[4];
         private readonly List<int> questionOrder = new List<int>();
+        private readonly List<string> answerReview = new List<string>();
         private readonly Timer questionTimer = new Timer();
         private int currentQuestionIndex;
         private int correctAnswerIndex = -1;
@@ -119,6 +120,7 @@ namespace spiel
             if (gameFinished || gamePaused || correctAnswerIndex < 0 || currentQuestionIndex > QuestionsPerGame)
                 return;
 
+            questionTimer.Stop();
             Button selectedButton = sender as Button;
             int selectedIndex = Array.IndexOf(answerButtons, selectedButton);
             int stageForQuestion = GetStageForQuestion(currentQuestionIndex);
@@ -139,6 +141,9 @@ namespace spiel
             else
             {
                 correctStreak = 0;
+                answerReview.Add("Frage: " + frage.Text + "\\nIhre Antwort: " +
+                    (selectedButton == null ? "Keine Antwort" : selectedButton.Text) +
+                    "\\nRichtige Antwort: " + answerButtons[correctAnswerIndex].Text);
             }
 
             LoadNextQuestion();
@@ -176,6 +181,8 @@ namespace spiel
             {
                 questionTimer.Stop();
                 correctStreak = 0;
+                answerReview.Add("Frage: " + frage.Text + "\\nIhre Antwort: Zeit abgelaufen" +
+                    "\\nRichtige Antwort: " + answerButtons[correctAnswerIndex].Text);
                 MessageBox.Show("Zeit abgelaufen! Die richtige Antwort wurde nicht gewertet.",
                     "Zeit vorbei", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 LoadNextQuestion();
@@ -210,6 +217,9 @@ namespace spiel
 
             skipUsed = true;
             skipButton.Enabled = false;
+            questionTimer.Stop();
+            answerReview.Add("Frage: " + frage.Text + "\\nIhre Antwort: Übersprungen" +
+                "\\nRichtige Antwort: " + answerButtons[correctAnswerIndex].Text);
             correctStreak = 0;
             LoadNextQuestion();
         }
