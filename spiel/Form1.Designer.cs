@@ -32,6 +32,7 @@
             this.start = new System.Windows.Forms.Button();
             this.result = new System.Windows.Forms.Button();
             this.stats = new System.Windows.Forms.Button();
+            this.backup = new System.Windows.Forms.Button();
             this.name = new System.Windows.Forms.TextBox();
             this.capital = new System.Windows.Forms.RadioButton();
             this.label2 = new System.Windows.Forms.Label();
@@ -203,11 +204,22 @@
             this.stats.Text = "Meine Statistik";
             this.stats.UseVisualStyleBackColor = true;
             // 
+            // backup
+            // 
+            this.backup.Font = new System.Drawing.Font("Microsoft Sans Serif", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.backup.Location = new System.Drawing.Point(207, 535);
+            this.backup.Name = "backup";
+            this.backup.Size = new System.Drawing.Size(170, 42);
+            this.backup.TabIndex = 18;
+            this.backup.Text = "Spielstand sichern";
+            this.backup.UseVisualStyleBackColor = true;
+            // 
             // Form1
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(8F, 16F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(584, 539);
+            this.ClientSize = new System.Drawing.Size(584, 600);
+            this.Controls.Add(this.backup);
             this.Controls.Add(this.stats);
             this.Controls.Add(this.typGroup);
             this.Controls.Add(this.regionGroup);
@@ -234,6 +246,7 @@
         private System.Windows.Forms.Button start;
         private System.Windows.Forms.Button result;
         private System.Windows.Forms.Button stats;
+        private System.Windows.Forms.Button backup;
         private System.Windows.Forms.TextBox name;
         private System.Windows.Forms.RadioButton capital;
         private System.Windows.Forms.Label label2;
