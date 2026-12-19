@@ -45,6 +45,7 @@ jobs:
             throw "SQLite persistence/restart smoke test failed with exit code $($process.ExitCode)."
           }
           if (!(Test-Path $successFile)) { throw "SQLite restart self-test did not create its success marker." }
+          Remove-Item $errorFile, $successFile, $commandFile -ErrorAction SilentlyContinue
       - name: Prepare offline portable package
         shell: pwsh
         run: |
