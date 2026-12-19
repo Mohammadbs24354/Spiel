@@ -8,6 +8,7 @@ Spiel is a Windows Forms quiz built for .NET Framework 4.7.2.
 - On first launch, the database and its initial question set are created automatically.
 - The database is stored per Windows user at `%LOCALAPPDATA%\Spiel\spiel.db`.
 - Player profiles, results, achievements, and recent game history remain on that computer.
+- The menu includes a save-game backup action so players can export a copy of their local SQLite database.
 - The database is kept outside the application folder so normal application updates do not overwrite player progress.
 - No internet connection is required to play.
 
@@ -19,7 +20,7 @@ The project targets Windows x64 and .NET Framework 4.7.2.
 2. Build `spiel/spiel.csproj` in Release configuration.
 3. Keep `e_sqlite3.dll` beside `spiel.exe` when running the application.
 
-The GitHub Actions workflow builds an offline portable ZIP and runs a database startup/restart smoke test.
+The GitHub Actions workflow builds an offline portable ZIP and runs a database startup/restart smoke test. Test marker files are removed before the ZIP is packaged.
 
 ## Database self-test
 
