@@ -1,181 +1,173 @@
-﻿using MySql.Data.MySqlClient;
+using MySql.Data.MySqlClient;
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Drawing;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
-using System.Xml.Linq;
 
 namespace spiel
 {
     public partial class Form2 : Form
     {
-        private int correctAnswer = -1;
-        private int currentQuestionId = -1;
-        private int scoreNumber = 0;
-        private int numberOfQuestions = 0;
+        private const string ConnectionString = "server=127.0.0.1;uid=root;pwd=;database=spiel;";
+        private const int QuestionsPerGame = 10;
 
+        private readonly Random random = new Random();
+        private readonly Button[] answerButtons;
+        private readonly List<int> questionOrder = new List<int>();
+        private int currentQuestionIndex;
+        private int correctAnswerIndex = -1;
+        private int scoreNumber;
 
         public Form2()
         {
             InitializeComponent();
+            answerButtons = new[] { antwort1, antwort2, antwort3, antwort4 };
+            for (int i = 0; i < Options.numberOfQuestions; i++)
+                questionOrder.Add(i);
+
+            // Shuffle questions once so that a question cannot appear twice in one game.
+            for (int i = questionOrder.Count - 1; i > 0; i--)
+            {
+                int j = random.Next(i + 1);
+                int temp = questionOrder[i];
+                questionOrder[i] = questionOrder[j];
+                questionOrder[j] = temp;
+            }
+
+            foreach (Button button in answerButtons)
+                button.Click += answerButton_Click;
+            score.Text = "0";
         }
 
         private void Form2_Load(object sender, EventArgs e)
         {
-            this.loadRandomQuestion();
-
+            LoadNextQuestion();
         }
 
-        private void antwort1_Click(object sender, EventArgs e)
+        private void answerButton_Click(object sender, EventArgs e)
         {
+            if (correctAnswerIndex < 0 || currentQuestionIndex >= QuestionsPerGame)
+                return;
 
-
-            if (this.correctAnswer == 1) {
-                score.Text = (Int32.Parse(score.Text.ToString()) + 1).ToString();
-            }
-            this.loadRandomQuestion();
-
-
-        }
-
-        private void antwort2_Click_1(object sender, EventArgs e)
-        {
-
-
-            if (this.correctAnswer == 2)
+            Button selectedButton = sender as Button;
+            int selectedIndex = Array.IndexOf(answerButtons, selectedButton);
+            if (selectedIndex == correctAnswerIndex)
             {
-                score.Text = (Int32.Parse(score.Text.ToString()) + 1).ToString();
+                scoreNumber++;
+                score.Text = scoreNumber.ToString();
             }
-            this.loadRandomQuestion();
 
-
+            LoadNextQuestion();
         }
 
-        private void antwort3_Click_1(object sender, EventArgs e)
+        private void LoadNextQuestion()
         {
-
-
-            if (this.correctAnswer == 3)
+            if (currentQuestionIndex >= QuestionsPerGame ||
+                currentQuestionIndex >= questionOrder.Count)
             {
-                score.Text = (Int32.Parse(score.Text.ToString()) + 1).ToString();
+                FinishGame();
+                return;
             }
-            this.loadRandomQuestion();
 
+            int questionIndex = questionOrder[currentQuestionIndex];
+            int questionId = Options.id[questionIndex];
+            frage.Text = Options.frage[questionIndex];
+            correctAnswerIndex = -1;
 
-        }
-
-        private void antwort4_Click_1(object sender, EventArgs e)
-        {
-
-
-
-            if (this.correctAnswer == 4)
-            {
-                score.Text = (Int32.Parse(score.Text.ToString()) + 1).ToString();
-            }
-            this.loadRandomQuestion();
-
-
-        }
-
-        private void loadRandomQuestion()
-        {
-
-            Random random = new Random();
-            int minValue = 0;
-            int maxValue = Options.numberOfQuestions;
-            int rand = random.Next(minValue, maxValue);
-            this.currentQuestionId = Options.id[rand];
-
-            frage.Text = Options.frage[rand];
-
-            MySql.Data.MySqlClient.MySqlConnection myConnection;
-            string myConnectionString;
-            myConnectionString = "server=127.0.0.1;uid=root;pwd=;database=spiel";
             try
             {
-                myConnection = new MySql.Data.MySqlClient.MySqlConnection(myConnectionString);
-                //open a connection
-                myConnection.Open();
-
-                if (this.numberOfQuestions >= 10)
+                var answers = new List<KeyValuePair<string, bool>>();
+                using (var connection = new MySqlConnection(ConnectionString))
+                using (var command = new MySqlCommand(
+                    @"SELECT antwort_text, richtige_antwort
+                      FROM antwort
+                      WHERE frage_id = @id
+                      ORDER BY id;", connection))
                 {
-                    MessageBox.Show("Game over your score is" + this.score.Text);
-                    MySqlCommand ergebnisCommand = new MySqlCommand();
-                    ergebnisCommand.Connection = myConnection;
-                    ergebnisCommand.CommandText = @"
-                                                INSERT INTO ergebnis (ergebnis, spieler_id) SELECT @ergebnis, id FROM spieler WHERE name = @name;";
-                    ergebnisCommand.Parameters.AddWithValue("@ergebnis", Int32.Parse(this.score.Text));
-                    ergebnisCommand.Parameters.AddWithValue("@name", Options.name);
-                    var Reader = ergebnisCommand.ExecuteReader();
-                    Reader.Close();
-
-                }
-                this.numberOfQuestions++; 
-
-                MySqlCommand frageCommand = new MySqlCommand();
-                frageCommand.Connection = myConnection;
-                frageCommand.CommandText = @"
-                                                SELECT a.antwort_text, richtige_antwort 
-                                                FROM frage f
-                                                JOIN antwort a ON a.frage_id = f.id
-                                                WHERE f.id = @id;";
-                frageCommand.Parameters.AddWithValue("@id", this.currentQuestionId);
-
-
-
-                var myReader = frageCommand.ExecuteReader();
-                int i = random.Next(1, 5);
-                while (myReader.Read())
-                {
-                    if (i == 1)
+                    command.Parameters.AddWithValue("@id", questionId);
+                    connection.Open();
+                    using (var reader = command.ExecuteReader())
                     {
-                        antwort1.Text = myReader.GetString("antwort_text");
+                        while (reader.Read())
+                            answers.Add(new KeyValuePair<string, bool>(
+                                reader.GetString("antwort_text"),
+                                reader.GetBoolean("richtige_antwort")));
                     }
-                    else if (i == 2)
-                    {
-                        antwort2.Text = myReader.GetString("antwort_text");
-
-                    }
-                    else if (i == 3)
-                    {
-                        antwort3.Text = myReader.GetString("antwort_text");
-
-                    }
-                    else if (i == 4)
-                    {
-                        antwort4.Text = myReader.GetString("antwort_text");
-
-                    }
-                    if (myReader.GetBoolean("richtige_antwort"))
-                    {
-
-                        this.correctAnswer = i;
-
-                    }
-
-                    i = i >= 4 ? 1 : i + 1;
                 }
 
+                if (answers.Count != answerButtons.Length)
+                    throw new InvalidOperationException(
+                        "Die Frage " + questionId + " besitzt nicht genau vier Antworten.");
 
+                // Shuffle answers while keeping the correct-answer flag attached.
+                for (int i = answers.Count - 1; i > 0; i--)
+                {
+                    int j = random.Next(i + 1);
+                    var temp = answers[i];
+                    answers[i] = answers[j];
+                    answers[j] = temp;
+                }
 
+                int correctCount = answers.Count(a => a.Value);
+                if (correctCount != 1)
+                    throw new InvalidOperationException(
+                        "Die Frage " + questionId + " muss genau eine richtige Antwort besitzen.");
+
+                for (int i = 0; i < answerButtons.Length; i++)
+                {
+                    answerButtons[i].Text = answers[i].Key;
+                    answerButtons[i].Enabled = true;
+                    if (answers[i].Value)
+                        correctAnswerIndex = i;
+                }
+
+                currentQuestionIndex++;
             }
-            catch (MySql.Data.MySqlClient.MySqlException ex)
+            catch (Exception ex)
             {
-                MessageBox.Show(ex.Message);
+                MessageBox.Show("Die Frage konnte nicht geladen werden: " + ex.Message,
+                    "Datenbankfehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Close();
             }
         }
 
-        private void label1_Click(object sender, EventArgs e)
+        private void FinishGame()
         {
+            foreach (Button button in answerButtons)
+                button.Enabled = false;
 
+            try
+            {
+                using (var connection = new MySqlConnection(ConnectionString))
+                using (var command = new MySqlCommand(
+                    "INSERT INTO ergebnis (ergebnis, spieler_id) VALUES (@ergebnis, @spielerId);",
+                    connection))
+                {
+                    command.Parameters.AddWithValue("@ergebnis", scoreNumber);
+                    command.Parameters.AddWithValue("@spielerId", Options.playerId);
+                    connection.Open();
+                    command.ExecuteNonQuery();
+                }
+
+                MessageBox.Show("Spiel beendet! Ihr Ergebnis: " + scoreNumber + " von " +
+                    Math.Min(QuestionsPerGame, Options.numberOfQuestions),
+                    "Spiel beendet", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Das Ergebnis konnte nicht gespeichert werden: " + ex.Message,
+                    "Speicherfehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                Close();
+            }
         }
 
-
+        private void antwort1_Click(object sender, EventArgs e) { }
+        private void antwort2_Click_1(object sender, EventArgs e) { }
+        private void antwort3_Click_1(object sender, EventArgs e) { }
+        private void antwort4_Click_1(object sender, EventArgs e) { }
+        private void label1_Click(object sender, EventArgs e) { }
     }
 }
