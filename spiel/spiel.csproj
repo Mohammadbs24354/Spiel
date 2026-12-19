@@ -34,7 +34,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="System.Data.SQLite">
-      <HintPath>packages\System.Data.SQLite.2.0.3\lib\net471\System.Data.SQLite.dll</HintPath>
+      <HintPath>packages\System.Data.SQLite.2.0.5\lib\net471\System.Data.SQLite.dll</HintPath>
       <Private>True</Private>
     </Reference>
     <Content Include="packages\SourceGear.sqlite3.3.55.0\runtimes\win-x64\native\e_sqlite3.dll"><Link>e_sqlite3.dll</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
