@@ -16,11 +16,21 @@ namespace spiel
         private int currentQuestionIndex;
         private int correctAnswerIndex = -1;
         private int scoreNumber;
+        private int currentStage;
+        private Label stageLabel;
 
         public Form2()
         {
             InitializeComponent();
             answerButtons = new[] { antwort1, antwort2, antwort3, antwort4 };
+            stageLabel = new Label
+            {
+                AutoSize = true,
+                Location = new System.Drawing.Point(24, 19),
+                Font = new System.Drawing.Font("Microsoft Sans Serif", 11F, System.Drawing.FontStyle.Bold),
+                Text = "Stufe 1 | Frage 1/10"
+            };
+            Controls.Add(stageLabel);
             for (int i = 0; i < Options.numberOfQuestions; i++)
                 questionOrder.Add(i);
 
@@ -50,10 +60,12 @@ namespace spiel
 
             Button selectedButton = sender as Button;
             int selectedIndex = Array.IndexOf(answerButtons, selectedButton);
+            int stageForQuestion = GetStageForQuestion(currentQuestionIndex);
             if (selectedIndex == correctAnswerIndex)
             {
-                scoreNumber++;
-                score.Text = scoreNumber.ToString();
+                int points = stageForQuestion;
+                scoreNumber += points;
+                score.Text = scoreNumber.ToString() + " ( +" + points + " )";
             }
 
             LoadNextQuestion();
@@ -68,8 +80,19 @@ namespace spiel
                 return;
             }
 
+            int stage = GetStageForQuestion(currentQuestionIndex + 1);
+            if (stage > currentStage)
+            {
+                currentStage = stage;
+                MessageBox.Show("Glückwunsch! Stufe " + stage + " erreicht. Richtige Antworten bringen jetzt " +
+                    stage + " Punkt(e).", "Neue Spielstufe", MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+
             int questionIndex = questionOrder[currentQuestionIndex];
             int questionId = Options.id[questionIndex];
+            stageLabel.Text = "Stufe " + stage + " | Frage " + (currentQuestionIndex + 1) +
+                "/" + Math.Min(QuestionsPerGame, questionOrder.Count) + " | Punkte: " + scoreNumber;
             frage.Text = Options.frage[questionIndex];
             correctAnswerIndex = -1;
 
@@ -130,6 +153,13 @@ namespace spiel
             }
         }
 
+        private int GetStageForQuestion(int questionNumber)
+        {
+            if (questionNumber <= 3) return 1;
+            if (questionNumber <= 6) return 2;
+            return 3;
+        }
+
         private void FinishGame()
         {
             foreach (Button button in answerButtons)
@@ -148,8 +178,9 @@ namespace spiel
                     command.ExecuteNonQuery();
                 }
 
-                MessageBox.Show("Spiel beendet! Ihr Ergebnis: " + scoreNumber + " von " +
-                    Math.Min(QuestionsPerGame, Options.numberOfQuestions),
+                MessageBox.Show("Spiel beendet! Ihr Ergebnis: " + scoreNumber + " Punkte.\n" +
+                    "Absolvierte Fragen: " + Math.Min(QuestionsPerGame, Options.numberOfQuestions) +
+                    "\nErreichte Stufe: " + Math.Max(1, currentStage),
                     "Spiel beendet", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
