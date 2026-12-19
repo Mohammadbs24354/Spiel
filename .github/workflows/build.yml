@@ -25,10 +25,20 @@ jobs:
       - name: Smoke test local SQLite database
         shell: pwsh
         run: |
+          $errorFile = Join-Path $env:TEMP "Spiel-self-test-error.txt"
+          $successFile = Join-Path $env:TEMP "Spiel-self-test-success.txt"
+          Remove-Item $errorFile, $successFile -ErrorAction SilentlyContinue
           & "spiel/bin/Release/spiel.exe" --self-test
-          if ($LASTEXITCODE -ne 0) { throw "SQLite initialization smoke test failed." }
+          if ($LASTEXITCODE -ne 0) {
+            if (Test-Path $errorFile) { Get-Content $errorFile }
+            throw "SQLite initialization smoke test failed."
+          }
+          Remove-Item $successFile -ErrorAction SilentlyContinue
           & "spiel/bin/Release/spiel.exe" --self-test
-          if ($LASTEXITCODE -ne 0) { throw "SQLite persistence/restart smoke test failed." }
+          if ($LASTEXITCODE -ne 0) {
+            if (Test-Path $errorFile) { Get-Content $errorFile }
+            throw "SQLite persistence/restart smoke test failed."
+          }
       - name: Prepare offline portable package
         shell: pwsh
         run: |
