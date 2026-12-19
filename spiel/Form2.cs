@@ -8,7 +8,6 @@ namespace spiel
 {
     public partial class Form2 : Form
     {
-        private const string ConnectionString = "server=127.0.0.1;uid=root;pwd=;database=spiel;";
         private const int QuestionsPerGame = 10;
 
         private readonly Random random = new Random();
@@ -77,7 +76,7 @@ namespace spiel
             try
             {
                 var answers = new List<KeyValuePair<string, bool>>();
-                using (var connection = new MySqlConnection(ConnectionString))
+                using (var connection = new MySqlConnection(Options.ConnectionString))
                 using (var command = new MySqlCommand(
                     @"SELECT antwort_text, richtige_antwort
                       FROM antwort
