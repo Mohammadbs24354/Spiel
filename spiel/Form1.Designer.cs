@@ -145,7 +145,7 @@
             this.welt.Size = new System.Drawing.Size(107, 29);
             this.welt.TabIndex = 12;
             this.welt.TabStop = true;
-            this.welt.Text = "Weltweit";
+            this.welt.Text = "Alle Fragen";
             this.welt.UseVisualStyleBackColor = true;
             // 
             // SudAmerika
