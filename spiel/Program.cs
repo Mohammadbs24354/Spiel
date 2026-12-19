@@ -14,18 +14,21 @@ namespace spiel
 
             if (selfTest)
             {
+                string testDirectory = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Spiel");
+                Directory.CreateDirectory(testDirectory);
+                File.WriteAllText(Path.Combine(testDirectory, "self-test-started.txt"), "Started");
                 try
                 {
                     Database.Initialize();
-                    File.WriteAllText(Path.Combine(Path.GetTempPath(), "Spiel-self-test-success.txt"),
+                    File.WriteAllText(Path.Combine(testDirectory, "self-test-success.txt"),
                         "SQLite initialization completed.");
-                    Environment.ExitCode = 0;
+                    Environment.Exit(0);
                 }
                 catch (Exception ex)
                 {
-                    File.WriteAllText(Path.Combine(Path.GetTempPath(), "Spiel-self-test-error.txt"),
-                        ex.ToString());
-                    Environment.ExitCode = 1;
+                    File.WriteAllText(Path.Combine(testDirectory, "self-test-error.txt"), ex.ToString());
+                    Environment.Exit(1);
                 }
                 return;
             }
