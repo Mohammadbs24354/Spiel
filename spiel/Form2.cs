@@ -352,7 +352,9 @@ namespace spiel
                 MessageBox.Show("Spiel beendet! Ihr Ergebnis: " + scoreNumber + " Punkte.\n" +
                     "Absolvierte Fragen: " + Math.Min(QuestionsPerGame, Options.numberOfQuestions) +
                     "\nErreichte Stufe: " + Math.Max(1, currentStage) +
-                    "\nBeste Serie: " + correctStreak,
+                    "\nBeste Serie: " + bestStreak +
+                    "\nRichtige Antworten: " + correctAnswers + "/" + Math.min(QuestionsPerGame, Options.numberOfQuestions) +
+                    "\nAuszeichnung: " + GetAchievement(),
                     "Spiel beendet", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
