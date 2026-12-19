@@ -21,6 +21,7 @@ namespace spiel
         private int currentStage;
         private int secondsRemaining;
         private int correctStreak;
+        private int bestStreak;
         private bool fiftyFiftyUsed;
         private bool skipUsed;
         private bool gameFinished;
@@ -103,6 +104,7 @@ namespace spiel
             {
                 int points = stageForQuestion;
                 correctStreak++;
+                bestStreak = Math.Max(bestStreak, correctStreak);
                 int comboBonus = correctStreak % 3 == 0 ? 2 : 0;
                 scoreNumber += points + comboBonus;
                 score.Text = scoreNumber.ToString();
