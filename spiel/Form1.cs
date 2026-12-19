@@ -1,132 +1,121 @@
-﻿using MySql.Data.MySqlClient;
-using Mysqlx.Expr;
-using MySqlX.XDevAPI;
+using MySql.Data.MySqlClient;
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Data.Common;
-using System.Data.SqlClient;
-using System.Drawing;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
-using System.Xml;
-
 
 namespace spiel
 {
     public partial class Form1 : Form
     {
+        private const string ConnectionString = "server=127.0.0.1;uid=root;pwd=;database=spiel;";
+
         public Form1()
         {
             InitializeComponent();
+            start.Enabled = false;
         }
 
-        private void label1_Click(object sender, EventArgs e)
-        {
-
-        }
-
-        private void label3_Click(object sender, EventArgs e)
-        {
-
-        }
-
-        private void radioButton1_CheckedChanged(object sender, EventArgs e)
-        {
-
-        }
-
-        private void land_CheckedChanged(object sender, EventArgs e)
-        {
-
-        }
-
-        private void NordAmerika_CheckedChanged(object sender, EventArgs e)
-        {
-
-        }
-
-        private void SudAmerika_CheckedChanged(object sender, EventArgs e)
-        {
-
-        }
+        private void label1_Click(object sender, EventArgs e) { }
+        private void label3_Click(object sender, EventArgs e) { }
+        private void radioButton1_CheckedChanged(object sender, EventArgs e) { }
+        private void land_CheckedChanged(object sender, EventArgs e) { }
+        private void NordAmerika_CheckedChanged(object sender, EventArgs e) { }
+        private void SudAmerika_CheckedChanged(object sender, EventArgs e) { }
 
         private void textBox1_TextChanged(object sender, EventArgs e)
         {
-            start.Enabled = name.Text != "";
-            
+            start.Enabled = !string.IsNullOrWhiteSpace(name.Text);
         }
 
         private void start_Click(object sender, EventArgs e)
         {
-            MySql.Data.MySqlClient.MySqlConnection myConnection;
-            string myConnectionString;
-            myConnectionString = "server=127.0.0.1;uid=root;pwd=;database=spiel";
+            string playerName = name.Text.Trim();
+            if (playerName.Length == 0)
+            {
+                MessageBox.Show("Bitte geben Sie einen Namen ein.");
+                return;
+            }
+
+            RadioButton selectedRegion = regionGroup.Controls.OfType<RadioButton>().FirstOrDefault(r => r.Checked);
+            RadioButton selectedType = typGroup.Controls.OfType<RadioButton>().FirstOrDefault(r => r.Checked);
+            if (selectedRegion == null || selectedType == null)
+            {
+                MessageBox.Show("Bitte wählen Sie Region und Fragetyp aus.");
+                return;
+            }
+
+            start.Enabled = false;
             try
             {
-                myConnection = new MySql.Data.MySqlClient.MySqlConnection(myConnectionString);
-                //open a connection
-                myConnection.Open();
-
-
-                MySqlCommand myCommand = new MySqlCommand();
-                myCommand.Connection = myConnection;
-                myCommand.CommandText = @"INSERT INTO spieler (name) VALUES(@name);";
-                myCommand.Parameters.AddWithValue("@name", name.Text);
-
-                // execute the command and read the results
-                var reader = myCommand.ExecuteReader();
-                reader.Close();
- 
-                Options.region = regionGroup.Controls.OfType<RadioButton>()
-                           .FirstOrDefault(n => n.Checked).Name;
-                Options.typ = typGroup.Controls.OfType<RadioButton>()
-                            .FirstOrDefault(n => n.Checked).Name;
-
-                MySqlCommand frageCommand = new MySqlCommand();
-                frageCommand.Connection = myConnection;
-
-
-                if (Options.region == "welt")
+                using (var connection = new MySqlConnection(ConnectionString))
                 {
-                    frageCommand.CommandText = @"SELECT id, frage_text FROM frage WHERE typ = @typ;";
-                    frageCommand.Parameters.AddWithValue("@typ", Options.typ);
-                } else
-                {
-                    frageCommand.CommandText = @"
-                                                SELECT f.id, f.frage_text 
-                                                FROM frage f
-                                                JOIN kontinent k ON k.id = f.kontinent_id
-                                                WHERE f.typ = @typ AND k.name = @region;";
-                    frageCommand.Parameters.AddWithValue("@typ", Options.typ);
-                    frageCommand.Parameters.AddWithValue("@region", Options.region);
+                    connection.Open();
+
+                    using (var playerCommand = new MySqlCommand(
+                        "INSERT INTO spieler (name) VALUES (@name); SELECT LAST_INSERT_ID();", connection))
+                    {
+                        playerCommand.Parameters.AddWithValue("@name", playerName);
+                        Options.playerId = Convert.ToInt32(playerCommand.ExecuteScalar());
+                    }
+
+                    Options.Reset();
+                    Options.name = playerName;
+                    Options.region = selectedRegion.Name;
+                    Options.typ = selectedType.Name;
+
+                    string sql = Options.region == "welt"
+                        ? "SELECT id, frage_text FROM frage WHERE typ = @typ ORDER BY id;"
+                        : @"SELECT f.id, f.frage_text
+                            FROM frage f
+                            INNER JOIN kontinent k ON k.id = f.kontinent_id
+                            WHERE f.typ = @typ AND k.name = @region
+                            ORDER BY f.id;";
+
+                    using (var questionCommand = new MySqlCommand(sql, connection))
+                    {
+                        questionCommand.Parameters.AddWithValue("@typ", Options.typ);
+                        if (Options.region != "welt")
+                            questionCommand.Parameters.AddWithValue("@region", Options.region);
+
+                        using (var reader = questionCommand.ExecuteReader())
+                        {
+                            while (reader.Read())
+                            {
+                                if (Options.numberOfQuestions >= Options.id.Length)
+                                    break;
+
+                                int index = Options.numberOfQuestions++;
+                                Options.id[index] = reader.GetInt32("id");
+                                Options.frage[index] = reader.GetString("frage_text");
+                            }
+                        }
+                    }
                 }
-                var myReader = frageCommand.ExecuteReader();
-                int i = 0;                
-                while (myReader.Read())
+
+                if (Options.numberOfQuestions == 0)
                 {
-                    Options.id[i] = myReader.GetInt32("id");
-                    Options.frage[i] = myReader.GetString("frage_text");
-                    i++;
+                    MessageBox.Show("Für diese Auswahl wurden keine Fragen gefunden.");
+                    return;
                 }
-                Options.numberOfQuestions = i;
-                Options.name = name.Text;
 
-
-                Form2 form2 = new Form2();
-                form2.ShowDialog();
-                myConnection.Close();
-
+                using (var game = new Form2())
+                    game.ShowDialog(this);
             }
-            catch (MySql.Data.MySqlClient.MySqlException ex)
+            catch (MySqlException ex)
             {
-                MessageBox.Show(ex.Message);
+                MessageBox.Show("Datenbankfehler: " + ex.Message, "Fehler",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
-
-
+            catch (Exception ex)
+            {
+                MessageBox.Show("Die Anwendung konnte das Spiel nicht starten: " + ex.Message,
+                    "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                start.Enabled = !string.IsNullOrWhiteSpace(name.Text);
+            }
         }
     }
 }
