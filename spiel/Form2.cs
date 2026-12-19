@@ -1,6 +1,7 @@
 using MySql.Data.MySqlClient;
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 
@@ -9,32 +10,63 @@ namespace spiel
     public partial class Form2 : Form
     {
         private const int QuestionsPerGame = 10;
-
+        private const int SecondsPerQuestion = 20;
         private readonly Random random = new Random();
         private readonly Button[] answerButtons;
         private readonly List<int> questionOrder = new List<int>();
+        private readonly Timer questionTimer = new Timer();
         private int currentQuestionIndex;
         private int correctAnswerIndex = -1;
         private int scoreNumber;
         private int currentStage;
+        private int secondsRemaining;
+        private int correctStreak;
+        private bool fiftyFiftyUsed;
+        private bool skipUsed;
+        private bool gameFinished;
         private Label stageLabel;
+        private Label timerLabel;
+        private Button fiftyFiftyButton;
+        private Button skipButton;
 
         public Form2()
         {
             InitializeComponent();
             answerButtons = new[] { antwort1, antwort2, antwort3, antwort4 };
+
             stageLabel = new Label
             {
                 AutoSize = true,
-                Location = new System.Drawing.Point(24, 19),
-                Font = new System.Drawing.Font("Microsoft Sans Serif", 11F, System.Drawing.FontStyle.Bold),
+                Location = new Point(24, 19),
+                Font = new Font("Microsoft Sans Serif", 11F, FontStyle.Bold),
                 Text = "Stufe 1 | Frage 1/10"
             };
+            timerLabel = new Label
+            {
+                AutoSize = true,
+                Location = new Point(24, 48),
+                Font = new Font("Microsoft Sans Serif", 10F, FontStyle.Bold)
+            };
+            fiftyFiftyButton = new Button
+            {
+                Text = "50:50 (1x)",
+                Location = new Point(300, 184),
+                Size = new Size(150, 42)
+            };
+            skipButton = new Button
+            {
+                Text = "Frage überspringen (1x)",
+                Location = new Point(300, 236),
+                Size = new Size(190, 42)
+            };
             Controls.Add(stageLabel);
+            Controls.Add(timerLabel);
+            Controls.Add(fiftyFiftyButton);
+            Controls.Add(skipButton);
+
             for (int i = 0; i < Options.numberOfQuestions; i++)
                 questionOrder.Add(i);
 
-            // Shuffle questions once so that a question cannot appear twice in one game.
             for (int i = questionOrder.Count - 1; i > 0; i--)
             {
                 int j = random.Next(i + 1);
@@ -45,6 +77,11 @@ namespace spiel
 
             foreach (Button button in answerButtons)
                 button.Click += answerButton_Click;
+
+            fiftyFiftyButton.Click += fiftyFiftyButton_Click;
+            skipButton.Click += skipButton_Click;
+            questionTimer.Interval = 1000;
+            questionTimer.Tick += questionTimer_Tick;
             score.Text = "0";
         }
 
@@ -55,24 +92,78 @@ namespace spiel
 
         private void answerButton_Click(object sender, EventArgs e)
         {
-            if (correctAnswerIndex < 0 || currentQuestionIndex >= QuestionsPerGame)
+            if (gameFinished || correctAnswerIndex < 0 || currentQuestionIndex > QuestionsPerGame)
                 return;
 
             Button selectedButton = sender as Button;
             int selectedIndex = Array.IndexOf(answerButtons, selectedButton);
             int stageForQuestion = GetStageForQuestion(currentQuestionIndex);
+
             if (selectedIndex == correctAnswerIndex)
             {
                 int points = stageForQuestion;
-                scoreNumber += points;
-                score.Text = scoreNumber.ToString() + " ( +" + points + " )";
+                correctStreak++;
+                int comboBonus = correctStreak % 3 == 0 ? 2 : 0;
+                scoreNumber += points + comboBonus;
+                score.Text = scoreNumber.ToString();
+                if (comboBonus > 0)
+                    MessageBox.Show("Combo! Drei richtige Antworten in Folge: +2 Bonuspunkte.",
+                        "Combo-Bonus", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            else
+            {
+                correctStreak = 0;
             }
 
             LoadNextQuestion();
         }
 
+        private void questionTimer_Tick(object sender, EventArgs e)
+        {
+            secondsRemaining--;
+            UpdateTimerLabel();
+            if (secondsRemaining <= 0)
+            {
+                questionTimer.Stop();
+                correctStreak = 0;
+                MessageBox.Show("Zeit abgelaufen! Die richtige Antwort wurde nicht gewertet.",
+                    "Zeit vorbei", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                LoadNextQuestion();
+            }
+        }
+
+        private void fiftyFiftyButton_Click(object sender, EventArgs e)
+        {
+            if (fiftyFiftyUsed || correctAnswerIndex < 0 || gameFinished)
+                return;
+
+            var wrongIndices = Enumerable.Range(0, answerButtons.Length)
+                .Where(i => i != correctAnswerIndex && answerButtons[i].Enabled)
+                .OrderBy(i => random.Next())
+                .Take(2)
+                .ToList();
+
+            foreach (int index in wrongIndices)
+                answerButtons[index].Enabled = false;
+
+            fiftyFiftyUsed = true;
+            fiftyFiftyButton.Enabled = false;
+        }
+
+        private void skipButton_Click(object sender, EventArgs e)
+        {
+            if (skipUsed || correctAnswerIndex < 0 || gameFinished)
+                return;
+
+            skipUsed = true;
+            skipButton.Enabled = false;
+            correctStreak = 0;
+            LoadNextQuestion();
+        }
+
         private void LoadNextQuestion()
         {
+            questionTimer.Stop();
             if (currentQuestionIndex >= QuestionsPerGame ||
                 currentQuestionIndex >= questionOrder.Count)
             {
@@ -121,7 +212,6 @@ namespace spiel
                     throw new InvalidOperationException(
                         "Die Frage " + questionId + " besitzt nicht genau vier Antworten.");
 
-                // Shuffle answers while keeping the correct-answer flag attached.
                 for (int i = answers.Count - 1; i > 0; i--)
                 {
                     int j = random.Next(i + 1);
@@ -130,8 +220,7 @@ namespace spiel
                     answers[j] = temp;
                 }
 
-                int correctCount = answers.Count(a => a.Value);
-                if (correctCount != 1)
+                if (answers.Count(a => a.Value) != 1)
                     throw new InvalidOperationException(
                         "Die Frage " + questionId + " muss genau eine richtige Antwort besitzen.");
 
@@ -144,13 +233,22 @@ namespace spiel
                 }
 
                 currentQuestionIndex++;
+                secondsRemaining = SecondsPerQuestion;
+                UpdateTimerLabel();
+                questionTimer.Start();
             }
             catch (Exception ex)
             {
+                questionTimer.Stop();
                 MessageBox.Show("Die Frage konnte nicht geladen werden: " + ex.Message,
                     "Datenbankfehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 Close();
             }
+        }
+
+        private void UpdateTimerLabel()
+        {
+            timerLabel.Text = "Zeit: " + secondsRemaining + " Sek.";
         }
 
         private int GetStageForQuestion(int questionNumber)
@@ -162,8 +260,15 @@ namespace spiel
 
         private void FinishGame()
         {
+            if (gameFinished)
+                return;
+
+            gameFinished = true;
+            questionTimer.Stop();
             foreach (Button button in answerButtons)
                 button.Enabled = false;
+            fiftyFiftyButton.Enabled = false;
+            skipButton.Enabled = false;
 
             try
             {
@@ -180,7 +285,8 @@ namespace spiel
 
                 MessageBox.Show("Spiel beendet! Ihr Ergebnis: " + scoreNumber + " Punkte.\n" +
                     "Absolvierte Fragen: " + Math.Min(QuestionsPerGame, Options.numberOfQuestions) +
-                    "\nErreichte Stufe: " + Math.Max(1, currentStage),
+                    "\nErreichte Stufe: " + Math.Max(1, currentStage) +
+                    "\nBeste Serie: " + correctStreak,
                     "Spiel beendet", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
@@ -192,6 +298,13 @@ namespace spiel
             {
                 Close();
             }
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            questionTimer.Stop();
+            questionTimer.Dispose();
+            base.OnFormClosed(e);
         }
 
         private void antwort1_Click(object sender, EventArgs e) { }
