@@ -9,16 +9,15 @@ namespace spiel
         [STAThread]
         private static void Main(string[] args)
         {
-            string applicationDirectory = AppDomain.CurrentDomain.BaseDirectory;
             string[] commandLine = Environment.GetCommandLineArgs();
-            File.WriteAllText(Path.Combine(applicationDirectory, "self-test-command-line.txt"),
-                string.Join("|", commandLine));
-
             bool selfTest = Array.Exists(commandLine, value =>
                 string.Equals(value, "--self-test", StringComparison.OrdinalIgnoreCase));
 
             if (selfTest)
             {
+                string applicationDirectory = AppDomain.CurrentDomain.BaseDirectory;
+                File.WriteAllText(Path.Combine(applicationDirectory, "self-test-command-line.txt"),
+                    string.Join("|", commandLine));
                 try
                 {
                     InitializeDatabase();
