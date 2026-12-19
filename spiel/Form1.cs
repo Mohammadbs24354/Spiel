@@ -21,7 +21,11 @@ namespace spiel
             {
                 var lines = new List<string>();
                 using (var connection = Database.OpenConnection())
-                using (var command = new SQLiteCommand(@"SELECT s.name, e.ergebnis FROM ergebnis e INNER JOIN spieler s ON s.id=e.spieler_id ORDER BY e.ergebnis DESC, e.created_at ASC, e.id ASC LIMIT 10;", connection))
+                using (var command = new SQLiteCommand(@"SELECT s.name, MAX(e.ergebnis) AS best_score
+                      FROM ergebnis e INNER JOIN spieler s ON s.id=e.spieler_id
+                      GROUP BY s.id, s.name
+                      ORDER BY best_score DESC, MIN(e.created_at) ASC
+                      LIMIT 10;", connection))
                 using (var reader = command.ExecuteReader())
                 {
                     int position = 1;
