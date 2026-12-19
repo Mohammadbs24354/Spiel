@@ -63,11 +63,10 @@ jobs:
             "",
             "The database is stored separately from application files so progress survives application updates."
           ) | Set-Content "dist/Spiel/README.txt" -Encoding UTF8
-          Compress-Archive -Path "dist/Spiel/*" -DestinationPath "dist/Spiel-Offline.zip" -Force
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
         with:
           name: Spiel-Windows-Offline
-          path: dist/Spiel-Offline.zip
+          path: dist/Spiel
           if-no-files-found: error
           retention-days: 30
