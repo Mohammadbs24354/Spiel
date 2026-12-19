@@ -25,24 +25,24 @@ jobs:
       - name: Smoke test local SQLite database
         shell: pwsh
         run: |
-          $dataDir = Join-Path $env:LOCALAPPDATA "Spiel"
-          $errorFile = Join-Path $dataDir "self-test-error.txt"
-          $successFile = Join-Path $dataDir "self-test-success.txt"
-          $startedFile = Join-Path $dataDir "self-test-started.txt"
-          Remove-Item $errorFile, $successFile, $startedFile -ErrorAction SilentlyContinue
-          & "spiel/bin/Release/spiel.exe" --self-test
-          if ($LASTEXITCODE -ne 0) {
+          $out = "spiel/bin/Release"
+          $errorFile = Join-Path $out "self-test-error.txt"
+          $successFile = Join-Path $out "self-test-success.txt"
+          $commandFile = Join-Path $out "self-test-command-line.txt"
+          Remove-Item $errorFile, $successFile, $commandFile -ErrorAction SilentlyContinue
+          $process = Start-Process -FilePath "$out/spiel.exe" -ArgumentList "--self-test" -Wait -PassThru
+          if ($process.ExitCode -ne 0) {
+            if (Test-Path $commandFile) { Get-Content $commandFile }
             if (Test-Path $errorFile) { Get-Content $errorFile }
-            elseif (Test-Path $startedFile) { throw "Self-test started but failed before writing its exception details." }
-            else { throw "Self-test entry point was not reached." }
-            throw "SQLite initialization smoke test failed."
+            throw "SQLite initialization smoke test failed with exit code $($process.ExitCode)."
           }
           if (!(Test-Path $successFile)) { throw "SQLite self-test did not create its success marker." }
           Remove-Item $successFile -ErrorAction SilentlyContinue
-          & "spiel/bin/Release/spiel.exe" --self-test
-          if ($LASTEXITCODE -ne 0) {
+          $process = Start-Process -FilePath "$out/spiel.exe" -ArgumentList "--self-test" -Wait -PassThru
+          if ($process.ExitCode -ne 0) {
+            if (Test-Path $commandFile) { Get-Content $commandFile }
             if (Test-Path $errorFile) { Get-Content $errorFile }
-            throw "SQLite persistence/restart smoke test failed."
+            throw "SQLite persistence/restart smoke test failed with exit code $($process.ExitCode)."
           }
           if (!(Test-Path $successFile)) { throw "SQLite restart self-test did not create its success marker." }
       - name: Prepare offline portable package
