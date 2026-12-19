@@ -9,25 +9,27 @@ namespace spiel
         [STAThread]
         private static void Main(string[] args)
         {
-            bool selfTest = Array.Exists(args, value =>
+            string applicationDirectory = AppDomain.CurrentDomain.BaseDirectory;
+            string[] commandLine = Environment.GetCommandLineArgs();
+            File.WriteAllText(Path.Combine(applicationDirectory, "self-test-command-line.txt"),
+                string.Join("|", commandLine));
+
+            bool selfTest = Array.Exists(commandLine, value =>
                 string.Equals(value, "--self-test", StringComparison.OrdinalIgnoreCase));
 
             if (selfTest)
             {
-                string testDirectory = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Spiel");
-                Directory.CreateDirectory(testDirectory);
-                File.WriteAllText(Path.Combine(testDirectory, "self-test-started.txt"), "Started");
                 try
                 {
                     Database.Initialize();
-                    File.WriteAllText(Path.Combine(testDirectory, "self-test-success.txt"),
+                    File.WriteAllText(Path.Combine(applicationDirectory, "self-test-success.txt"),
                         "SQLite initialization completed.");
                     Environment.Exit(0);
                 }
                 catch (Exception ex)
                 {
-                    File.WriteAllText(Path.Combine(testDirectory, "self-test-error.txt"), ex.ToString());
+                    File.WriteAllText(Path.Combine(applicationDirectory, "self-test-error.txt"),
+                        ex.ToString());
                     Environment.Exit(1);
                 }
                 return;
