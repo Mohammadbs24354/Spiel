@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Data.SQLite;
+using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 namespace spiel
 {
     public partial class Form1 : Form
     {
-        public Form1() { InitializeComponent(); start.Enabled = false; result.Click += result_Click; stats.Click += stats_Click; }
+        public Form1() { InitializeComponent(); start.Enabled = false; result.Click += result_Click; stats.Click += stats_Click; backup.Click += backup_Click; }
         private void label1_Click(object sender, EventArgs e) { }
         private void label3_Click(object sender, EventArgs e) { }
         private void radioButton1_CheckedChanged(object sender, EventArgs e) { }
@@ -112,6 +113,40 @@ namespace spiel
             {
                 MessageBox.Show("Die Statistik konnte nicht geladen werden: " + ex.Message,
                     "Speicherfehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+
+        private void backup_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                using (var dialog = new SaveFileDialog())
+                {
+                    dialog.Title = "Spielstand sichern";
+                    dialog.Filter = "Spiel SQLite Backup (*.db)|*.db|Alle Dateien (*.*)|*.*";
+                    dialog.FileName = "Spiel-Backup-" + DateTime.Now.ToString("yyyyMMdd-HHmm") + ".db";
+                    if (dialog.ShowDialog(this) != DialogResult.OK)
+                        return;
+
+                    string destination = Path.GetFullPath(dialog.FileName);
+                    string source = Path.GetFullPath(Database.DatabasePath);
+                    if (string.Equals(destination, source, StringComparison.OrdinalIgnoreCase))
+                    {
+                        MessageBox.Show("Bitte wählen Sie einen anderen Speicherort für das Backup.",
+                            "Spielstand sichern", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+
+                    File.Copy(source, destination, true);
+                    MessageBox.Show("Der Spielstand wurde erfolgreich gesichert:\n" + destination,
+                        "Backup erstellt", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Das Backup konnte nicht erstellt werden: " + ex.Message,
+                    "Backup-Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
