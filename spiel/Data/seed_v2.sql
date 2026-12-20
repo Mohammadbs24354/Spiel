@@ -1,4 +1,5 @@
--- Incremental question-bank update. Safe to execute on every startup.INSERT OR IGNORE INTO kontinent (id,name) VALUES
+-- Incremental question-bank update. Safe to execute on every startup.
+INSERT OR IGNORE INTO kontinent (id,name) VALUES
 (3,'Europa'),
 (4,'Afrika'),
 (5,'Asien'),
