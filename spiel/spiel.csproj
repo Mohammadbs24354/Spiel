@@ -88,6 +88,7 @@
     <None Include="App.config" />
     <EmbeddedResource Include="Data\schema.sql"><LogicalName>spiel.Data.schema.sql</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="Data\seed.sql"><LogicalName>spiel.Data.seed.sql</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="Data\seed_v2.sql"><LogicalName>spiel.Data.seed_v2.sql</LogicalName></EmbeddedResource>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>
