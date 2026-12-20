@@ -34,7 +34,7 @@ The self-test initializes the local database, checks that the question bank is c
 
 ## Current content
 
-The bundled question bank currently contains 40 questions (North and South America) with four answer choices per question. The menu's “Alle Fragen” option means all questions currently bundled with the game; it does not yet represent every continent.
+The bundled question bank contains 80 questions across North America, South America, Europe, Africa, Asia, and Oceania, with four answer choices per question. The game applies additive question-bank updates on startup, so existing local databases receive the new continents without losing player profiles or results. The menu's “Alle Fragen” option includes all bundled questions.
 
 ## Packaging status
 
