@@ -32,6 +32,12 @@ namespace spiel
                         transaction.Commit();
                     }
                 }
+                // Apply additive question-bank updates on every launch. INSERT OR IGNORE keeps this idempotent.
+                using (var transaction = connection.BeginTransaction())
+                {
+                    ExecuteResource(connection, "spiel.Data.seed_v2.sql", transaction);
+                    transaction.Commit();
+                }
                 ValidateSeed(connection);
             }
         }
