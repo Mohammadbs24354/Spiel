@@ -8,7 +8,42 @@ namespace spiel
 {
     public partial class Form1 : Form
     {
-        public Form1() { InitializeComponent(); start.Enabled = false; result.Click += result_Click; stats.Click += stats_Click; backup.Click += backup_Click; }
+        private ComboBox difficultyBox;
+        private Button restoreButton;
+        public Form1()
+        {
+            InitializeComponent();
+            start.Enabled = false;
+            result.Click += result_Click;
+            stats.Click += stats_Click;
+            backup.Click += backup_Click;
+            var difficultyLabel = new Label
+            {
+                AutoSize = true, Text = "Schwierigkeitsgrad",
+                Location = new System.Drawing.Point(370, 375),
+                Font = new System.Drawing.Font("Microsoft Sans Serif", 10F, System.Drawing.FontStyle.Bold)
+            };
+            difficultyBox = new ComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Location = new System.Drawing.Point(370, 405),
+                Size = new System.Drawing.Size(185, 28),
+                Font = new System.Drawing.Font("Microsoft Sans Serif", 10F)
+            };
+            difficultyBox.Items.AddRange(new object[] { "Leicht", "Mittel", "Schwer" });
+            difficultyBox.SelectedItem = "Mittel";
+            restoreButton = new Button
+            {
+                Text = "Backup wiederherstellen",
+                Location = new System.Drawing.Point(390, 675),
+                Size = new System.Drawing.Size(175, 42),
+                Font = new System.Drawing.Font("Microsoft Sans Serif", 9F)
+            };
+            restoreButton.Click += restoreButton_Click;
+            Controls.Add(difficultyLabel);
+            Controls.Add(difficultyBox);
+            Controls.Add(restoreButton);
+        }
         private void label1_Click(object sender, EventArgs e) { }
         private void label3_Click(object sender, EventArgs e) { }
         private void radioButton1_CheckedChanged(object sender, EventArgs e) { }
@@ -150,6 +185,54 @@ namespace spiel
             }
         }
 
+
+        private void restoreButton_Click(object sender, EventArgs e)
+        {
+            using (var dialog = new OpenFileDialog())
+            {
+                dialog.Title = "Spielstand-Backup auswählen";
+                dialog.Filter = "Spiel SQLite Backup (*.db)|*.db|Alle Dateien (*.*)|*.*";
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                string selected = Path.GetFullPath(dialog.FileName);
+                string current = Path.GetFullPath(Database.DatabasePath);
+                if (string.Equals(selected, current, StringComparison.OrdinalIgnoreCase))
+                {
+                    MessageBox.Show("Diese Datei ist bereits die aktive Datenbank.", "Backup wiederherstellen",
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+                if (MessageBox.Show("Der aktuelle Spielstand wird vor der Wiederherstellung automatisch gesichert. Fortfahren?",
+                    "Backup wiederherstellen", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                    return;
+                string temporary = current + ".restore";
+                string safety = current + ".before-restore-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".db";
+                try
+                {
+                    Database.ValidateBackup(selected);
+                    File.Copy(current, safety, false);
+                    File.Copy(selected, temporary, true);
+                    using (var replacement = new System.Data.SQLite.SQLiteConnection("Data Source=" + temporary + ";Version=3;"))
+                    {
+                        replacement.Open();
+                        using (var command = new System.Data.SQLite.SQLiteCommand("PRAGMA integrity_check;", replacement))
+                            if (!string.Equals(Convert.ToString(command.ExecuteScalar()), "ok", StringComparison.OrdinalIgnoreCase))
+                                throw new InvalidOperationException("Die temporäre Wiederherstellung ist beschädigt.");
+                    }
+                    File.Replace(temporary, current, null);
+                    MessageBox.Show("Der Spielstand wurde wiederhergestellt. Die vorherige Datenbank liegt als Sicherheitskopie hier:\n" + safety +
+                        "\n\nDie Anwendung wird jetzt geschlossen. Bitte starten Sie sie erneut.",
+                        "Wiederherstellung erfolgreich", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    Application.Exit();
+                }
+                catch (Exception ex)
+                {
+                    if (File.Exists(temporary)) File.Delete(temporary);
+                    MessageBox.Show("Das Backup konnte nicht wiederhergestellt werden: " + ex.Message,
+                        "Wiederherstellungsfehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
+        }
+
         private void start_Click(object sender, EventArgs e)
         {
             string playerName = name.Text.Trim();
@@ -162,7 +245,7 @@ namespace spiel
             {
                 using (var connection = Database.OpenConnection())
                 {
-                    Options.name = playerName; Options.region = selectedRegion.Name; Options.typ = selectedType.Name;
+                    Options.name = playerName; Options.region = selectedRegion.Name; Options.typ = selectedType.Name; Options.difficulty = Convert.ToString(difficultyBox.SelectedItem);
                     string sql = Options.region == "welt"
                         ? "SELECT id, frage_text FROM frage WHERE typ=@typ ORDER BY id;"
                         : @"SELECT f.id, f.frage_text FROM frage f INNER JOIN kontinent k ON k.id=f.kontinent_id WHERE f.typ=@typ AND k.name=@region ORDER BY f.id;";
