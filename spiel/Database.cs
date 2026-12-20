@@ -22,6 +22,7 @@ namespace spiel
             using (var connection = OpenConnection())
             {
                 ExecuteResource(connection, "spiel.Data.schema.sql");
+                EnsureColumn(connection, "ergebnis", "difficulty", "TEXT NOT NULL DEFAULT 'Mittel'");
                 long questionCount;
                 using (var command = new SQLiteCommand("SELECT COUNT(*) FROM frage;", connection)) questionCount = Convert.ToInt64(command.ExecuteScalar());
                 if (questionCount == 0)
@@ -41,6 +42,43 @@ namespace spiel
                 ValidateSeed(connection);
             }
         }
+
+        private static void EnsureColumn(SQLiteConnection connection, string table, string column, string definition)
+        {
+            bool exists = false;
+            using (var command = new SQLiteCommand("PRAGMA table_info(" + table + ");", connection))
+            using (var reader = command.ExecuteReader())
+                while (reader.Read())
+                    if (string.Equals(reader.GetString(1), column, StringComparison.OrdinalIgnoreCase))
+                        exists = true;
+            if (!exists)
+                using (var command = new SQLiteCommand("ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition + ";", connection))
+                    command.ExecuteNonQuery();
+        }
+
+        public static void ValidateBackup(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path) || new FileInfo(path).Length == 0)
+                throw new InvalidOperationException("The selected backup is empty or missing.");
+            using (var connection = new SQLiteConnection("Data Source=" + Path.GetFullPath(path) + ";Version=3;Read Only=True;"))
+            {
+                connection.Open();
+                using (var command = new SQLiteCommand("PRAGMA integrity_check;", connection))
+                    if (!string.Equals(Convert.ToString(command.ExecuteScalar()), "ok", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("Backup integrity check failed.");
+                long questions, answers;
+                using (var command = new SQLiteCommand("SELECT COUNT(*) FROM frage;", connection)) questions = Convert.ToInt64(command.ExecuteScalar());
+                using (var command = new SQLiteCommand("SELECT COUNT(*) FROM antwort;", connection)) answers = Convert.ToInt64(command.ExecuteScalar());
+                if (questions < 1 || answers != questions * 4)
+                    throw new InvalidOperationException("Backup does not contain a complete question bank.");
+                using (var command = new SQLiteCommand(
+                    @"SELECT COUNT(*) FROM (SELECT f.id FROM frage f LEFT JOIN antwort a ON a.frage_id=f.id
+                      GROUP BY f.id HAVING COUNT(a.id)<>4 OR SUM(a.richtige_antwort)<>1);", connection))
+                    if (Convert.ToInt64(command.ExecuteScalar()) != 0)
+                        throw new InvalidOperationException("Backup contains invalid questions or answer options.");
+            }
+        }
+
         private static void ExecuteResource(SQLiteConnection connection, string resourceName, SQLiteTransaction transaction = null)
         {
             using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName))
