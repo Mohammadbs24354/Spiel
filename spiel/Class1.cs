@@ -6,6 +6,7 @@ namespace spiel
         public static string region;
         public static string name;
         public static string typ;
+        public static string difficulty = "Mittel";
         public static int playerId;
         // Capacity for the full bundled question bank and future additions.
         public static readonly string[] frage = new string[500];
