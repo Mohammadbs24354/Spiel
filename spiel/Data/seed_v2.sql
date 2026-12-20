@@ -207,4 +207,3 @@ INSERT OR IGNORE INTO antwort (id,antwort_text,richtige_antwort,frage_id) VALUES
 (318,'Pago Pago',0,80),
 (319,'Salelologa',0,80),
 (320,'Safotu',0,80);
-COMMIT;
