@@ -10,7 +10,7 @@ namespace spiel
     public partial class Form2 : Form
     {
         private const int QuestionsPerGame = 10;
-        private const int SecondsPerQuestion = 20;
+        private int SecondsPerQuestion { get { return Options.difficulty == "Leicht" ? 30 : (Options.difficulty == "Schwer" ? 12 : 20); } }
         private readonly Random random = new Random();
         private readonly Button[] answerButtons;
         private readonly bool[] fiftyFiftyHidden = new bool[4];
@@ -108,6 +108,7 @@ namespace spiel
             questionTimer.Interval = 1000;
             questionTimer.Tick += questionTimer_Tick;
             score.Text = "0";
+            Text = "Spiel - " + Options.difficulty;
         }
 
         private void Form2_Load(object sender, EventArgs e)
@@ -127,7 +128,7 @@ namespace spiel
 
             if (selectedIndex == correctAnswerIndex)
             {
-                int points = stageForQuestion;
+                int points = stageForQuestion * (Options.difficulty == "Schwer" ? 2 : 1);
                 correctStreak++;
                 bestStreak = Math.Max(bestStreak, correctStreak);
                 int comboBonus = correctStreak % 3 == 0 ? 2 : 0;
@@ -245,7 +246,7 @@ namespace spiel
 
             int questionIndex = questionOrder[currentQuestionIndex];
             int questionId = Options.id[questionIndex];
-            stageLabel.Text = "Stufe " + stage + " | Frage " + (currentQuestionIndex + 1) +
+            stageLabel.Text = Options.difficulty + " | Stufe " + stage + " | Frage " + (currentQuestionIndex + 1) +
                 "/" + Math.Min(QuestionsPerGame, questionOrder.Count) + " | Punkte: " + scoreNumber;
             progressBar.Value = Math.Min(progressBar.Maximum, currentQuestionIndex + 1);
             frage.Text = Options.frage[questionIndex];
@@ -349,7 +350,7 @@ namespace spiel
             {
                 using (var connection = Database.OpenConnection())
                 using (var command = new SQLiteCommand(
-                    @"INSERT INTO ergebnis (ergebnis, spieler_id, richtige_antworten, fragen_gesamt, beste_serie, achievement, region, typ) VALUES (@ergebnis, @spielerId, @correctAnswers, @totalQuestions, @bestStreak, @achievement, @region, @typ);",
+                    @"INSERT INTO ergebnis (ergebnis, spieler_id, richtige_antworten, fragen_gesamt, beste_serie, achievement, region, typ, difficulty) VALUES (@ergebnis, @spielerId, @correctAnswers, @totalQuestions, @bestStreak, @achievement, @region, @typ, @difficulty);",
                     connection))
                 {
                     command.Parameters.AddWithValue("@ergebnis", scoreNumber);
@@ -360,6 +361,7 @@ namespace spiel
                     command.Parameters.AddWithValue("@achievement", GetAchievement());
                     command.Parameters.AddWithValue("@region", Options.region ?? "");
                     command.Parameters.AddWithValue("@typ", Options.typ ?? "");
+                    command.Parameters.AddWithValue("@difficulty", Options.difficulty ?? "Mittel");
                     command.ExecuteNonQuery();
                 }
 
@@ -368,6 +370,7 @@ namespace spiel
                     "\nErreichte Stufe: " + Math.Max(1, currentStage) +
                     "\nBeste Serie: " + bestStreak +
                     "\nRichtige Antworten: " + correctAnswers + "/" + Math.Min(QuestionsPerGame, Options.numberOfQuestions) +
+                    "\nSchwierigkeit: " + Options.difficulty +
                     "\nAuszeichnung: " + GetAchievement() +
                     (answerReview.Count == 0 ? "\n\nPerfekt! Keine Fehler oder übersprungenen Fragen." :
                         "\n\nFehler- und Übersprungene-Fragen-Review:\n" + string.Join("\n\n", answerReview)),
