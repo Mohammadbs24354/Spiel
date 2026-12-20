@@ -112,7 +112,7 @@ namespace spiel
                         double accuracy = total == 0 ? 0 : (double)correct * 100.0 / total;
                         var recentGames = new List<string>();
                         using (var historyCommand = new SQLiteCommand(
-                            @"SELECT e.created_at, e.ergebnis, e.richtige_antworten, e.fragen_gesamt, e.achievement
+                            @"SELECT e.created_at, e.ergebnis, e.richtige_antworten, e.fragen_gesamt, e.achievement, e.difficulty
                               FROM ergebnis e
                               INNER JOIN spieler s ON s.id = e.spieler_id
                               WHERE s.name = @name COLLATE NOCASE
@@ -127,7 +127,7 @@ namespace spiel
                                         historyReader.GetInt32(1) + " Punkte | " +
                                         historyReader.GetInt32(2) + "/" +
                                         historyReader.GetInt32(3) + " richtig | " +
-                                        historyReader.GetString(4));
+                                        historyReader.GetString(4) + " | " + historyReader.GetString(5));
                             }
                         }
 
