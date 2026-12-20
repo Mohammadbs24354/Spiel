@@ -7,8 +7,9 @@ namespace spiel
         public static string name;
         public static string typ;
         public static int playerId;
-        public static readonly string[] frage = new string[50];
-        public static readonly int[] id = new int[50];
+        // Capacity for the full bundled question bank and future additions.
+        public static readonly string[] frage = new string[500];
+        public static readonly int[] id = new int[500];
         public static int numberOfQuestions;
         public static void Reset()
         {
