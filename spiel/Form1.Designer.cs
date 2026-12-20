@@ -41,6 +41,10 @@
             this.welt = new System.Windows.Forms.RadioButton();
             this.SudAmerika = new System.Windows.Forms.RadioButton();
             this.NordAmerika = new System.Windows.Forms.RadioButton();
+            this.Europa = new System.Windows.Forms.RadioButton();
+            this.Afrika = new System.Windows.Forms.RadioButton();
+            this.Asien = new System.Windows.Forms.RadioButton();
+            this.Ozeanien = new System.Windows.Forms.RadioButton();
             this.regionGroup = new System.Windows.Forms.GroupBox();
             this.backgroundWorker1 = new System.ComponentModel.BackgroundWorker();
             this.typGroup = new System.Windows.Forms.GroupBox();
@@ -63,7 +67,7 @@
             // 
             this.start.Enabled = false;
             this.start.Font = new System.Drawing.Font("Microsoft Sans Serif", 13.8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.start.Location = new System.Drawing.Point(267, 459);
+            this.start.Location = new System.Drawing.Point(267, 610);
             this.start.Name = "start";
             this.start.Size = new System.Drawing.Size(129, 51);
             this.start.TabIndex = 1;
@@ -74,7 +78,7 @@
             // result
             // 
             this.result.Font = new System.Drawing.Font("Microsoft Sans Serif", 13.8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.result.Location = new System.Drawing.Point(95, 459);
+            this.result.Location = new System.Drawing.Point(95, 610);
             this.result.Name = "result";
             this.result.Size = new System.Drawing.Size(129, 51);
             this.result.TabIndex = 2;
@@ -173,14 +177,54 @@
             this.NordAmerika.UseVisualStyleBackColor = true;
             this.NordAmerika.CheckedChanged += new System.EventHandler(this.NordAmerika_CheckedChanged);
             // 
+            // Europa
+            this.Europa.AutoSize = true;
+            this.Europa.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.Europa.Location = new System.Drawing.Point(6, 165);
+            this.Europa.Name = "Europa";
+            this.Europa.Size = new System.Drawing.Size(120, 29);
+            this.Europa.TabIndex = 19;
+            this.Europa.Text = "Europa";
+            this.Europa.UseVisualStyleBackColor = true;
+            // Afrika
+            this.Afrika.AutoSize = true;
+            this.Afrika.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.Afrika.Location = new System.Drawing.Point(6, 209);
+            this.Afrika.Name = "Afrika";
+            this.Afrika.Size = new System.Drawing.Size(120, 29);
+            this.Afrika.TabIndex = 19;
+            this.Afrika.Text = "Afrika";
+            this.Afrika.UseVisualStyleBackColor = true;
+            // Asien
+            this.Asien.AutoSize = true;
+            this.Asien.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.Asien.Location = new System.Drawing.Point(6, 253);
+            this.Asien.Name = "Asien";
+            this.Asien.Size = new System.Drawing.Size(120, 29);
+            this.Asien.TabIndex = 19;
+            this.Asien.Text = "Asien";
+            this.Asien.UseVisualStyleBackColor = true;
+            // Ozeanien
+            this.Ozeanien.AutoSize = true;
+            this.Ozeanien.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.Ozeanien.Location = new System.Drawing.Point(6, 297);
+            this.Ozeanien.Name = "Ozeanien";
+            this.Ozeanien.Size = new System.Drawing.Size(120, 29);
+            this.Ozeanien.TabIndex = 19;
+            this.Ozeanien.Text = "Ozeanien";
+            this.Ozeanien.UseVisualStyleBackColor = true;
             // regionGroup
             // 
+            this.regionGroup.Controls.Add(this.Ozeanien);
+            this.regionGroup.Controls.Add(this.Asien);
+            this.regionGroup.Controls.Add(this.Afrika);
+            this.regionGroup.Controls.Add(this.Europa);
             this.regionGroup.Controls.Add(this.NordAmerika);
             this.regionGroup.Controls.Add(this.SudAmerika);
             this.regionGroup.Controls.Add(this.welt);
             this.regionGroup.Location = new System.Drawing.Point(111, 208);
             this.regionGroup.Name = "regionGroup";
-            this.regionGroup.Size = new System.Drawing.Size(185, 200);
+            this.regionGroup.Size = new System.Drawing.Size(185, 340);
             this.regionGroup.TabIndex = 15;
             this.regionGroup.TabStop = false;
             // 
@@ -197,7 +241,7 @@
             // stats
             // 
             this.stats.Font = new System.Drawing.Font("Microsoft Sans Serif", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.stats.Location = new System.Drawing.Point(430, 459);
+            this.stats.Location = new System.Drawing.Point(430, 610);
             this.stats.Name = "stats";
             this.stats.Size = new System.Drawing.Size(129, 51);
             this.stats.TabIndex = 17;
@@ -207,7 +251,7 @@
             // backup
             // 
             this.backup.Font = new System.Drawing.Font("Microsoft Sans Serif", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.backup.Location = new System.Drawing.Point(207, 535);
+            this.backup.Location = new System.Drawing.Point(207, 675);
             this.backup.Name = "backup";
             this.backup.Size = new System.Drawing.Size(170, 42);
             this.backup.TabIndex = 18;
@@ -218,7 +262,7 @@
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(8F, 16F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(584, 600);
+            this.ClientSize = new System.Drawing.Size(584, 730);
             this.Controls.Add(this.backup);
             this.Controls.Add(this.stats);
             this.Controls.Add(this.typGroup);
@@ -255,6 +299,10 @@
         private System.Windows.Forms.RadioButton welt;
         private System.Windows.Forms.RadioButton SudAmerika;
         private System.Windows.Forms.RadioButton NordAmerika;
+        private System.Windows.Forms.RadioButton Europa;
+        private System.Windows.Forms.RadioButton Afrika;
+        private System.Windows.Forms.RadioButton Asien;
+        private System.Windows.Forms.RadioButton Ozeanien;
         private System.Windows.Forms.GroupBox regionGroup;
         private System.ComponentModel.BackgroundWorker backgroundWorker1;
         private System.Windows.Forms.GroupBox typGroup;
