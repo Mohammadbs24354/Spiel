@@ -257,12 +257,12 @@ namespace spiel
                 var answers = new List<KeyValuePair<string, bool>>();
                 using (var connection = Database.OpenConnection())
                 using (var command = new SQLiteCommand(
-                    @"SELECT antwort_text, richtige_antwort
-                      FROM antwort
-                      WHERE frage_id = @id
-                      ORDER BY id;", connection))
+                    questionId < 0
+                        ? @"SELECT antwort_text, richtige_antwort FROM online_antwort WHERE frage_id=@id ORDER BY id;"
+                        : @"SELECT antwort_text, richtige_antwort FROM antwort WHERE frage_id=@id ORDER BY id;",
+                    connection))
                 {
-                    command.Parameters.AddWithValue("@id", questionId);
+                    command.Parameters.AddWithValue("@id", Math.Abs(questionId));
                     using (var reader = command.ExecuteReader())
                     {
                         while (reader.Read())
