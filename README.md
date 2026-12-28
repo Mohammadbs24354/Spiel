@@ -15,7 +15,7 @@ Spiel is a Windows Forms quiz built for .NET Framework 4.7.2.
 - No internet connection is required to play.
 - Optional online geography mode can retrieve up to 10 English-language multiple-choice questions from Open Trivia Database (OpenTDB), filtered by the selected difficulty. The current OpenTDB question bank is English; the built-in offline bank remains German.
 - Online questions and their answer keys are cached in the local SQLite database. Recent cached questions can be used without another API request; if the API is unavailable, the game falls back to cached questions and then to the bundled offline question bank.
-- The online mode is opt-in. The API client uses the public Geography category (ID 22), requires no API key, and requests RFC 3986 URL encoding. API response headers and body reads are each time-limited to 12 seconds.
+- The online mode is opt-in. The API client uses the public Geography category (ID 22), requires no API key, and requests RFC 3986 URL encoding. API response headers and body reads are each time-limited to 12 seconds; the client enforces a five-second minimum interval between requests to respect the service rate limit.
 - Online question source: [Open Trivia Database](https://opentdb.com/). Its question data is provided under the [Creative Commons Attribution-ShareAlike 4.0 International License](https://creativecommons.org/licenses/by-sa/4.0/).
 
 ## Build
