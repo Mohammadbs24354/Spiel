@@ -39,11 +39,12 @@
     </Reference>
     <Content Include="packages\SourceGear.sqlite3.3.55.0\runtimes\win-x64\native\e_sqlite3.dll"><Link>e_sqlite3.dll</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
     <Reference Include="System" /><Reference Include="System.Core" /><Reference Include="System.Data" />
-    <Reference Include="System.Drawing" /><Reference Include="System.Windows.Forms" /><Reference Include="System.Xml" />
+    <Reference Include="System.Drawing" /><Reference Include="System.Windows.Forms" /><Reference Include="System.Xml" /><Reference Include="System.Runtime.Serialization" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Class1.cs" />
     <Compile Include="Database.cs" />
+    <Compile Include="TriviaApi.cs" />
     <Compile Include="Form1.cs">
       <SubType>Form</SubType>
     </Compile>
