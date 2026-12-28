@@ -11,6 +11,7 @@ namespace spiel
         private ComboBox difficultyBox;
         private Button restoreButton;
         private CheckBox onlineQuestionsBox;
+        private bool isStarting;
         public Form1()
         {
             InitializeComponent();
@@ -71,7 +72,7 @@ namespace spiel
 
         private void UpdateQuestionSourceControls()
         {
-            bool offlineSelectionEnabled = !onlineQuestionsBox.Checked;
+            bool offlineSelectionEnabled = !isStarting && !onlineQuestionsBox.Checked;
             regionGroup.Enabled = offlineSelectionEnabled;
             typGroup.Enabled = offlineSelectionEnabled;
             label2.Enabled = offlineSelectionEnabled;
@@ -84,7 +85,7 @@ namespace spiel
         private void land_CheckedChanged(object sender, EventArgs e) { }
         private void NordAmerika_CheckedChanged(object sender, EventArgs e) { }
         private void SudAmerika_CheckedChanged(object sender, EventArgs e) { }
-        private void textBox1_TextChanged(object sender, EventArgs e) { start.Enabled = !string.IsNullOrWhiteSpace(name.Text); }
+        private void textBox1_TextChanged(object sender, EventArgs e) { start.Enabled = !isStarting && !string.IsNullOrWhiteSpace(name.Text); }
         private void result_Click(object sender, EventArgs e)
         {
             try
@@ -285,6 +286,9 @@ namespace spiel
 
         private async void start_Click(object sender, EventArgs e)
         {
+            if (isStarting)
+                return;
+
             string playerName = name.Text.Trim();
             if (playerName.Length == 0) { MessageBox.Show("Bitte geben Sie einen Namen ein."); return; }
             RadioButton selectedRegion = regionGroup.Controls.OfType<RadioButton>().FirstOrDefault(r => r.Checked);
@@ -295,7 +299,12 @@ namespace spiel
                 return;
             }
 
+            isStarting = true;
             start.Enabled = false;
+            name.Enabled = false;
+            difficultyBox.Enabled = false;
+            onlineQuestionsBox.Enabled = false;
+            UpdateQuestionSourceControls();
             Options.Reset();
             Options.name = playerName;
             Options.difficulty = Convert.ToString(difficultyBox.SelectedItem) ?? "Mittel";
@@ -400,6 +409,11 @@ namespace spiel
             }
             finally
             {
+                isStarting = false;
+                name.Enabled = true;
+                difficultyBox.Enabled = true;
+                onlineQuestionsBox.Enabled = true;
+                UpdateQuestionSourceControls();
                 start.Enabled = !string.IsNullOrWhiteSpace(name.Text);
             }
         }
