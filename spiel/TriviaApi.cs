@@ -4,6 +4,7 @@ using System.IO;
 using System.Net;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace spiel
@@ -25,6 +26,8 @@ namespace spiel
     internal static class TriviaApi
     {
         private const string Endpoint = "https://opentdb.com/api.php";
+        private static readonly SemaphoreSlim RequestGate = new SemaphoreSlim(1, 1);
+        private static DateTime lastRequestUtc = DateTime.MinValue;
 
         public static async Task<List<TriviaQuestion>> FetchGeographyQuestionsAsync(string difficulty, int amount)
         {
@@ -37,38 +40,51 @@ namespace spiel
                 "&category=22&difficulty=" + apiDifficulty +
                 "&type=multiple&encode=url3986";
 
-            var request = (HttpWebRequest)WebRequest.Create(url);
-            request.Method = "GET";
-            request.UserAgent = "Spiel-GeografieQuiz/1.0";
-            request.Timeout = 12000;
-            request.ReadWriteTimeout = 12000;
-
-            Task<WebResponse> responseTask = request.GetResponseAsync();
-            Task completed = await Task.WhenAny(responseTask, Task.Delay(12000));
-            if (completed != responseTask)
+            await RequestGate.WaitAsync();
+            try
             {
-                request.Abort();
-                try { await responseTask; } catch { }
-                throw new TimeoutException("Die Trivia-API hat nicht rechtzeitig geantwortet.");
-            }
+                TimeSpan wait = lastRequestUtc.AddSeconds(5) - DateTime.UtcNow;
+                if (wait > TimeSpan.Zero)
+                    await Task.Delay(wait);
+                lastRequestUtc = DateTime.UtcNow;
 
-            string json;
-            using (var response = (HttpWebResponse)await responseTask)
-            using (var stream = response.GetResponseStream())
-            using (var reader = new StreamReader(stream))
-            {
-                Task<string> readTask = reader.ReadToEndAsync();
-                Task readCompleted = await Task.WhenAny(readTask, Task.Delay(12000));
-                if (readCompleted != readTask)
+                var request = (HttpWebRequest)WebRequest.Create(url);
+                request.Method = "GET";
+                request.UserAgent = "Spiel-GeografieQuiz/1.0";
+                request.Timeout = 12000;
+                request.ReadWriteTimeout = 12000;
+
+                Task<WebResponse> responseTask = request.GetResponseAsync();
+                Task completed = await Task.WhenAny(responseTask, Task.Delay(12000));
+                if (completed != responseTask)
                 {
                     request.Abort();
-                    try { await readTask; } catch { }
-                    throw new TimeoutException("Die Antwort der Trivia-API konnte nicht vollständig gelesen werden.");
+                    try { await responseTask; } catch { }
+                    throw new TimeoutException("Die Trivia-API hat nicht rechtzeitig geantwortet.");
                 }
-                json = await readTask;
-            }
 
-            return ParseQuestions(json);
+                string json;
+                using (var response = (HttpWebResponse)await responseTask)
+                using (var stream = response.GetResponseStream())
+                using (var reader = new StreamReader(stream))
+                {
+                    Task<string> readTask = reader.ReadToEndAsync();
+                    Task readCompleted = await Task.WhenAny(readTask, Task.Delay(12000));
+                    if (readCompleted != readTask)
+                    {
+                        request.Abort();
+                        try { await readTask; } catch { }
+                        throw new TimeoutException("Die Antwort der Trivia-API konnte nicht vollständig gelesen werden.");
+                    }
+                    json = await readTask;
+                }
+
+                return ParseQuestions(json);
+            }
+            finally
+            {
+                RequestGate.Release();
+            }
         }
 
         private static List<TriviaQuestion> ParseQuestions(string json)
