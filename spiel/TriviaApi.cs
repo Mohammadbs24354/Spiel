@@ -48,6 +48,7 @@ namespace spiel
             if (completed != responseTask)
             {
                 request.Abort();
+                try { await responseTask; } catch { }
                 throw new TimeoutException("Die Trivia-API hat nicht rechtzeitig geantwortet.");
             }
 
@@ -55,7 +56,17 @@ namespace spiel
             using (var response = (HttpWebResponse)await responseTask)
             using (var stream = response.GetResponseStream())
             using (var reader = new StreamReader(stream))
-                json = await reader.ReadToEndAsync();
+            {
+                Task<string> readTask = reader.ReadToEndAsync();
+                Task readCompleted = await Task.WhenAny(readTask, Task.Delay(12000));
+                if (readCompleted != readTask)
+                {
+                    request.Abort();
+                    try { await readTask; } catch { }
+                    throw new TimeoutException("Die Antwort der Trivia-API konnte nicht vollständig gelesen werden.");
+                }
+                json = await readTask;
+            }
 
             return ParseQuestions(json);
         }
