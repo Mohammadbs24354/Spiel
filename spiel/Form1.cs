@@ -10,6 +10,7 @@ namespace spiel
     {
         private ComboBox difficultyBox;
         private Button restoreButton;
+        private CheckBox onlineQuestionsBox;
         public Form1()
         {
             InitializeComponent();
@@ -40,8 +41,17 @@ namespace spiel
                 Font = new System.Drawing.Font("Microsoft Sans Serif", 9F)
             };
             restoreButton.Click += restoreButton_Click;
+            onlineQuestionsBox = new CheckBox
+            {
+                AutoSize = true,
+                Text = "Online-Geografiefragen nutzen",
+                Location = new System.Drawing.Point(370, 450),
+                Font = new System.Drawing.Font("Microsoft Sans Serif", 9F),
+                Checked = false
+            };
             Controls.Add(difficultyLabel);
             Controls.Add(difficultyBox);
+            Controls.Add(onlineQuestionsBox);
             Controls.Add(restoreButton);
         }
         private void label1_Click(object sender, EventArgs e) { }
@@ -233,40 +243,115 @@ namespace spiel
             }
         }
 
-        private void start_Click(object sender, EventArgs e)
+        private async void start_Click(object sender, EventArgs e)
         {
             string playerName = name.Text.Trim();
             if (playerName.Length == 0) { MessageBox.Show("Bitte geben Sie einen Namen ein."); return; }
             RadioButton selectedRegion = regionGroup.Controls.OfType<RadioButton>().FirstOrDefault(r => r.Checked);
             RadioButton selectedType = typGroup.Controls.OfType<RadioButton>().FirstOrDefault(r => r.Checked);
             if (selectedRegion == null || selectedType == null) { MessageBox.Show("Bitte wählen Sie Region und Fragetyp aus."); return; }
-            start.Enabled = false; Options.Reset();
+
+            start.Enabled = false;
+            Options.Reset();
+            Options.name = playerName;
+            Options.difficulty = Convert.ToString(difficultyBox.SelectedItem) ?? "Mittel";
+
             try
             {
+                if (onlineQuestionsBox.Checked)
+                {
+                    List<CachedTriviaQuestion> onlineQuestions =
+                        Database.GetCachedOnlineQuestions(Options.difficulty, true);
+
+                    if (onlineQuestions.Count < 10)
+                    {
+                        try
+                        {
+                            List<TriviaQuestion> downloaded =
+                                await TriviaApi.FetchGeographyQuestionsAsync(Options.difficulty, 10);
+                            Database.SaveOnlineQuestions(downloaded, Options.difficulty);
+                            onlineQuestions = Database.GetCachedOnlineQuestions(Options.difficulty, false);
+                        }
+                        catch (Exception apiError)
+                        {
+                            onlineQuestions = Database.GetCachedOnlineQuestions(Options.difficulty, false);
+                            string fallbackMessage = onlineQuestions.Count > 0
+                                ? "Die Online-API ist derzeit nicht erreichbar. Es werden gespeicherte Online-Fragen verwendet."
+                                : "Die Online-API ist derzeit nicht erreichbar. Es werden die eingebauten Offline-Fragen verwendet.";
+                            MessageBox.Show(fallbackMessage + Environment.NewLine + "Details: " + apiError.Message,
+                                "Online-Fragen", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        }
+                    }
+
+                    if (onlineQuestions.Count > 0)
+                    {
+                        foreach (CachedTriviaQuestion question in onlineQuestions)
+                        {
+                            int index = Options.numberOfQuestions++;
+                            Options.id[index] = -question.Id;
+                            Options.frage[index] = question.Question;
+                        }
+                        Options.onlineMode = true;
+                        Options.region = "Online-Geografie";
+                        Options.typ = "Trivia";
+                    }
+                }
+
+                if (!Options.onlineMode)
+                {
+                    Options.region = selectedRegion.Name;
+                    Options.typ = selectedType.Name;
+                    using (var connection = Database.OpenConnection())
+                    {
+                        string sql = Options.region == "welt"
+                            ? "SELECT id, frage_text FROM frage WHERE typ=@typ ORDER BY id;"
+                            : @"SELECT f.id, f.frage_text FROM frage f INNER JOIN kontinent k ON k.id=f.kontinent_id WHERE f.typ=@typ AND k.name=@region ORDER BY f.id;";
+                        using (var questionCommand = new SQLiteCommand(sql, connection))
+                        {
+                            questionCommand.Parameters.AddWithValue("@typ", Options.typ);
+                            if (Options.region != "welt") questionCommand.Parameters.AddWithValue("@region", Options.region);
+                            using (var reader = questionCommand.ExecuteReader())
+                                while (reader.Read() && Options.numberOfQuestions < Options.id.Length)
+                                {
+                                    int index = Options.numberOfQuestions++;
+                                    Options.id[index] = reader.GetInt32(0);
+                                    Options.frage[index] = reader.GetString(1);
+                                }
+                        }
+                    }
+                }
+
+                if (Options.numberOfQuestions == 0)
+                {
+                    MessageBox.Show("Für diese Auswahl wurden keine Fragen gefunden.");
+                    return;
+                }
+
                 using (var connection = Database.OpenConnection())
                 {
-                    Options.name = playerName; Options.region = selectedRegion.Name; Options.typ = selectedType.Name; Options.difficulty = Convert.ToString(difficultyBox.SelectedItem);
-                    string sql = Options.region == "welt"
-                        ? "SELECT id, frage_text FROM frage WHERE typ=@typ ORDER BY id;"
-                        : @"SELECT f.id, f.frage_text FROM frage f INNER JOIN kontinent k ON k.id=f.kontinent_id WHERE f.typ=@typ AND k.name=@region ORDER BY f.id;";
-                    using (var questionCommand = new SQLiteCommand(sql, connection))
-                    {
-                        questionCommand.Parameters.AddWithValue("@typ", Options.typ);
-                        if (Options.region != "welt") questionCommand.Parameters.AddWithValue("@region", Options.region);
-                        using (var reader = questionCommand.ExecuteReader())
-                            while (reader.Read() && Options.numberOfQuestions < Options.id.Length)
-                            { int index = Options.numberOfQuestions++; Options.id[index] = reader.GetInt32(0); Options.frage[index] = reader.GetString(1); }
-                    }
-                    if (Options.numberOfQuestions == 0) { MessageBox.Show("Für diese Auswahl wurden keine Fragen gefunden."); return; }
                     using (var insertPlayer = new SQLiteCommand("INSERT OR IGNORE INTO spieler (name) VALUES (@name);", connection))
-                    { insertPlayer.Parameters.AddWithValue("@name", playerName); insertPlayer.ExecuteNonQuery(); }
+                    {
+                        insertPlayer.Parameters.AddWithValue("@name", playerName);
+                        insertPlayer.ExecuteNonQuery();
+                    }
                     using (var idCommand = new SQLiteCommand("SELECT id FROM spieler WHERE name=@name COLLATE NOCASE;", connection))
-                    { idCommand.Parameters.AddWithValue("@name", playerName); Options.playerId = Convert.ToInt32(idCommand.ExecuteScalar()); }
+                    {
+                        idCommand.Parameters.AddWithValue("@name", playerName);
+                        Options.playerId = Convert.ToInt32(idCommand.ExecuteScalar());
+                    }
                 }
+
                 using (var game = new Form2()) game.ShowDialog(this);
             }
-            catch (Exception ex) { MessageBox.Show("Die Anwendung konnte das Spiel nicht starten: " + ex.Message, "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-            finally { start.Enabled = !string.IsNullOrWhiteSpace(name.Text); }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Die Anwendung konnte das Spiel nicht starten: " + ex.Message,
+                    "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                start.Enabled = !string.IsNullOrWhiteSpace(name.Text);
+            }
         }
     }
 }
