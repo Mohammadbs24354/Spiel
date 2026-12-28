@@ -207,7 +207,7 @@ namespace spiel
                         return;
                     }
 
-                    File.Copy(source, destination, true);
+                    Database.CreateBackup(destination);
                     MessageBox.Show("Der Spielstand wurde erfolgreich gesichert:\n" + destination,
                         "Backup erstellt", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
@@ -243,7 +243,7 @@ namespace spiel
                 try
                 {
                     Database.ValidateBackup(selected);
-                    File.Copy(current, safety, false);
+                    Database.CreateBackup(safety);
                     File.Copy(selected, temporary, true);
                     using (var replacement = new System.Data.SQLite.SQLiteConnection("Data Source=" + temporary + ";Version=3;"))
                     {
