@@ -44,7 +44,7 @@ namespace spiel
             onlineQuestionsBox = new CheckBox
             {
                 AutoSize = true,
-                Text = "Online-Geografiefragen nutzen",
+                Text = "Online-Geografiefragen (Englisch) nutzen",
                 Location = new System.Drawing.Point(370, 450),
                 Font = new System.Drawing.Font("Microsoft Sans Serif", 9F),
                 Checked = false
