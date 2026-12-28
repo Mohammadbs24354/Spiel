@@ -57,6 +57,11 @@ namespace spiel
             using (var reader = new StreamReader(stream))
                 json = await reader.ReadToEndAsync();
 
+            return ParseQuestions(json);
+        }
+
+        private static List<TriviaQuestion> ParseQuestions(string json)
+        {
             var serializer = new DataContractJsonSerializer(typeof(OpenTdbResponse));
             OpenTdbResponse payload;
             using (var memory = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json)))
@@ -101,8 +106,18 @@ namespace spiel
 
             if (questions.Count == 0)
                 throw new InvalidDataException("Die API hat keine vollständig verwendbaren Multiple-Choice-Fragen geliefert.");
-
             return questions;
+        }
+
+        public static void RunParserSelfTest()
+        {
+            const string sample = "{\\"response_code\\":0,\\"results\\":[{\\"category\\":\\"Geography\\",\\"question\\":\\"What%20is%20the%20capital%20of%20Germany%3F\\",\\"correct_answer\\":\\"Berlin\\",\\"incorrect_answers\\":[\\"Paris\\",\\"Rome\\",\\"Madrid\\"]}]}";
+            List<TriviaQuestion> questions = ParseQuestions(sample);
+            if (questions.Count != 1 ||
+                questions[0].Question != "What is the capital of Germany?" ||
+                questions[0].CorrectAnswer != "Berlin" ||
+                questions[0].IncorrectAnswers.Count != 3)
+                throw new InvalidOperationException("Der OpenTDB-JSON-Parser-Selbsttest ist fehlgeschlagen.");
         }
 
         private static string Decode(string value)
