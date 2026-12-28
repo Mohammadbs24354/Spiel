@@ -8,7 +8,7 @@ Spiel is a Windows Forms quiz built for .NET Framework 4.7.2.
 - On first launch, the database and its initial question set are created automatically.
 - The database is stored per Windows user at `%LOCALAPPDATA%\Spiel\spiel.db`.
 - Player profiles, results, achievements, and recent game history remain on that computer.
-- Players can export a SQLite backup and restore a backup after integrity and question-bank validation; the current database is preserved as a safety copy before restore.
+- Players can export a consistent SQLite snapshot and restore a backup after integrity and question-bank validation; the current database is preserved as a consistent safety snapshot before restore.
 - Three difficulty levels change the answer timer (30 / 20 / 12 seconds); hard mode doubles earned points.
 - The selected difficulty is saved with each result and shown in recent game history.
 - The database is kept outside the application folder so normal application updates do not overwrite player progress.
@@ -36,7 +36,7 @@ Run the executable with:
 spiel.exe --self-test
 ```
 
-The self-test initializes the local database, checks that the bundled question bank is complete, exercises transactional storage of an online question with four answer choices and one correct answer, and exits without opening the game window. Running it again checks that initialization does not duplicate the seed data.
+The self-test initializes the local database, checks that the bundled question bank is complete, exercises the production online-question save/cache path (including repair of an incomplete answer set), creates and validates a real SQLite snapshot backup, validates a representative OpenTDB JSON response, and exits without opening the game window. Running it again checks that initialization does not duplicate the seed data.
 
 ## Current content
 
