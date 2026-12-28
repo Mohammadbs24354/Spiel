@@ -336,43 +336,77 @@ namespace spiel
 
         private static void RunOnlineQuestionStorageSelfTest()
         {
-            using (var connection = OpenConnection())
-            using (var transaction = connection.BeginTransaction())
+            var sample = new TriviaQuestion
             {
-                using (var command = new SQLiteCommand(
-                    @"INSERT INTO online_frage (external_id, frage_text, category, difficulty, source, fetched_at)
-                      VALUES ('__spiel_smoke_test__', 'Testfrage', 'Geography', 'Mittel', 'Open Trivia Database', '2026-01-01T00:00:00Z');",
-                    connection, transaction))
-                    command.ExecuteNonQuery();
+                Question = "__spiel_online_storage_self_test__",
+                CorrectAnswer = "Correct",
+                Category = "Geography",
+                IncorrectAnswers = new List<string> { "Wrong A", "Wrong B", "Wrong C" }
+            };
+
+            string externalId;
+            using (var sha = SHA256.Create())
+            {
+                byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(
+                    sample.Category + "|" + sample.Question + "|" + sample.CorrectAnswer));
+                externalId = BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant();
+            }
+
+            try
+            {
+                SaveOnlineQuestions(new[] { sample }, "Mittel");
 
                 int questionId;
+                using (var connection = OpenConnection())
                 using (var command = new SQLiteCommand(
-                    "SELECT id FROM online_frage WHERE external_id='__spiel_smoke_test__';",
-                    connection, transaction))
+                    "SELECT id FROM online_frage WHERE external_id=@externalId;", connection))
+                {
+                    command.Parameters.AddWithValue("@externalId", externalId);
                     questionId = Convert.ToInt32(command.ExecuteScalar());
+                }
 
+                // Simulate an interrupted/legacy cache write and verify that the production save path repairs it.
+                using (var connection = OpenConnection())
                 using (var command = new SQLiteCommand(
-                    @"INSERT INTO online_antwort (frage_id, antwort_text, richtige_antwort)
-                      VALUES (@id, 'Richtig', 1), (@id, 'Falsch 1', 0), (@id, 'Falsch 2', 0), (@id, 'Falsch 3', 0);",
-                    connection, transaction))
+                    "DELETE FROM online_antwort WHERE frage_id=@id AND antwort_text='Wrong C';", connection))
                 {
                     command.Parameters.AddWithValue("@id", questionId);
                     command.ExecuteNonQuery();
                 }
 
+                SaveOnlineQuestions(new[] { sample }, "Mittel");
+
+                using (var connection = OpenConnection())
                 using (var command = new SQLiteCommand(
-                    @"SELECT COUNT(*), SUM(richtige_antwort) FROM online_antwort WHERE frage_id=@id;",
-                    connection, transaction))
+                    @"SELECT COUNT(*), COALESCE(SUM(richtige_antwort),0),
+                             COUNT(DISTINCT LOWER(TRIM(antwort_text)))
+                      FROM online_antwort WHERE frage_id=@id;", connection))
                 {
                     command.Parameters.AddWithValue("@id", questionId);
                     using (var reader = command.ExecuteReader())
                     {
-                        if (!reader.Read() || reader.GetInt32(0) != 4 || reader.GetInt32(1) != 1)
+                        if (!reader.Read() || reader.GetInt32(0) != 4 ||
+                            reader.GetInt32(1) != 1 || reader.GetInt32(2) != 4)
                             throw new InvalidOperationException("Der Online-Fragen-Speichertest ist fehlgeschlagen.");
                     }
                 }
 
-                transaction.Rollback();
+                bool foundInCache = false;
+                foreach (CachedTriviaQuestion cached in GetCachedOnlineQuestions("Mittel", false))
+                    if (cached.Id == questionId)
+                        foundInCache = true;
+                if (!foundInCache)
+                    throw new InvalidOperationException("Der Online-Fragen-Cache liefert gespeicherte Fragen nicht zurück.");
+            }
+            finally
+            {
+                using (var connection = OpenConnection())
+                using (var command = new SQLiteCommand(
+                    "DELETE FROM online_frage WHERE external_id=@externalId;", connection))
+                {
+                    command.Parameters.AddWithValue("@externalId", externalId);
+                    command.ExecuteNonQuery();
+                }
             }
         }
 
