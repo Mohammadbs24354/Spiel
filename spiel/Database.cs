@@ -243,6 +243,44 @@ namespace spiel
             return questions;
         }
 
+        public static void CreateBackup(string destinationPath)
+        {
+            if (string.IsNullOrWhiteSpace(destinationPath))
+                throw new ArgumentException("Ein Backup-Ziel ist erforderlich.", "destinationPath");
+
+            string destination = Path.GetFullPath(destinationPath);
+            if (string.Equals(destination, Path.GetFullPath(DatabasePath), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Die aktive Datenbank kann nicht als eigenes Backup-Ziel verwendet werden.");
+
+            string directory = Path.GetDirectoryName(destination);
+            if (!string.IsNullOrEmpty(directory))
+                Directory.CreateDirectory(directory);
+
+            string temporary = destination + ".tmp-" + Guid.NewGuid().ToString("N");
+            try
+            {
+                // VACUUM INTO creates a consistent SQLite snapshot, including committed data,
+                // even if another Spiel process is writing to the source database.
+                using (var connection = OpenConnection())
+                using (var command = new SQLiteCommand("VACUUM INTO @destination;", connection))
+                {
+                    command.Parameters.AddWithValue("@destination", temporary);
+                    command.ExecuteNonQuery();
+                }
+
+                ValidateBackup(temporary);
+                if (File.Exists(destination))
+                    File.Replace(temporary, destination, null);
+                else
+                    File.Move(temporary, destination);
+            }
+            finally
+            {
+                if (File.Exists(temporary))
+                    File.Delete(temporary);
+            }
+        }
+
         public static void ValidateBackup(string path)
         {
             if (string.IsNullOrWhiteSpace(path) || !File.Exists(path) || new FileInfo(path).Length == 0)
@@ -339,7 +377,24 @@ namespace spiel
                 transaction.Rollback();
             }
             RunOnlineQuestionStorageSelfTest();
+            RunBackupSelfTest();
             TriviaApi.RunParserSelfTest();
+        }
+
+        private static void RunBackupSelfTest()
+        {
+            string backupPath = Path.Combine(DatabaseDirectory,
+                "spiel-self-test-backup-" + Guid.NewGuid().ToString("N") + ".db");
+            try
+            {
+                CreateBackup(backupPath);
+                ValidateBackup(backupPath);
+            }
+            finally
+            {
+                if (File.Exists(backupPath))
+                    File.Delete(backupPath);
+            }
         }
 
         private static void RunOnlineQuestionStorageSelfTest()
