@@ -260,7 +260,15 @@ namespace spiel
                 }
                 catch (Exception ex)
                 {
-                    if (File.Exists(temporary)) File.Delete(temporary);
+                    try
+                    {
+                        if (File.Exists(temporary))
+                            File.Delete(temporary);
+                    }
+                    catch (IOException)
+                    {
+                        // Preserve the original restore error; a leftover temporary file is harmless.
+                    }
                     MessageBox.Show("Das Backup konnte nicht wiederhergestellt werden: " + ex.Message,
                         "Wiederherstellungsfehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
