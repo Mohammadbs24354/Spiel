@@ -91,14 +91,18 @@ namespace spiel
                 foreach (string answer in item.IncorrectAnswers)
                     question.IncorrectAnswers.Add(Decode(answer));
 
-                var allAnswers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                allAnswers.Add(question.CorrectAnswer);
-                foreach (string answer in question.IncorrectAnswers)
-                    allAnswers.Add(answer);
-
                 if (string.IsNullOrWhiteSpace(question.Question) ||
                     string.IsNullOrWhiteSpace(question.CorrectAnswer) ||
-                    allAnswers.Count != 4)
+                    question.IncorrectAnswers.Exists(string.IsNullOrWhiteSpace))
+                    continue;
+
+                var allAnswers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                bool validAnswers = allAnswers.Add(question.CorrectAnswer.Trim());
+                foreach (string answer in question.IncorrectAnswers)
+                    if (!allAnswers.Add(answer.Trim()))
+                        validAnswers = false;
+
+                if (!validAnswers || allAnswers.Count != 4)
                     continue;
 
                 questions.Add(question);
