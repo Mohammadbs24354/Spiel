@@ -86,19 +86,34 @@ namespace spiel
 
         public static void SaveOnlineQuestions(IEnumerable<TriviaQuestion> questions, string difficulty)
         {
+            if (questions == null)
+                throw new ArgumentNullException("questions");
+            if (difficulty != "Leicht" && difficulty != "Mittel" && difficulty != "Schwer")
+                throw new ArgumentException("Ungültiger Schwierigkeitsgrad.", "difficulty");
+
             string fetchedAt = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
             using (var connection = OpenConnection())
             using (var transaction = connection.BeginTransaction())
             {
                 foreach (TriviaQuestion question in questions)
                 {
+                    if (!IsValidOnlineQuestion(question))
+                        continue;
+
                     string externalId;
                     using (var sha = SHA256.Create())
                     {
-                        byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes((question.Category ?? "Geography") + "|" + question.Question + "|" + question.CorrectAnswer));
+                        string identity = (question.Category ?? "Geography") + "|" +
+                            question.Question + "|" + question.CorrectAnswer;
+                        byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(identity));
                         externalId = BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant();
                     }
-                    using (var command = new SQLiteCommand(@"INSERT OR IGNORE INTO online_frage (external_id, frage_text, category, difficulty, source, fetched_at) VALUES (@externalId, @question, @category, @difficulty, 'Open Trivia Database', @fetchedAt);", connection, transaction))
+
+                    using (var command = new SQLiteCommand(
+                        @"INSERT OR IGNORE INTO online_frage
+                          (external_id, frage_text, category, difficulty, source, fetched_at)
+                          VALUES (@externalId, @question, @category, @difficulty, 'Open Trivia Database', @fetchedAt);",
+                        connection, transaction))
                     {
                         command.Parameters.AddWithValue("@externalId", externalId);
                         command.Parameters.AddWithValue("@question", question.Question);
@@ -107,25 +122,67 @@ namespace spiel
                         command.Parameters.AddWithValue("@fetchedAt", fetchedAt);
                         command.ExecuteNonQuery();
                     }
+
                     int questionId;
-                    using (var command = new SQLiteCommand("SELECT id FROM online_frage WHERE external_id=@externalId;", connection, transaction))
-                    { command.Parameters.AddWithValue("@externalId", externalId); questionId = Convert.ToInt32(command.ExecuteScalar()); }
-                    int existingAnswers;
-                    using (var command = new SQLiteCommand("SELECT COUNT(*) FROM online_antwort WHERE frage_id=@id;", connection, transaction))
-                    { command.Parameters.AddWithValue("@id", questionId); existingAnswers = Convert.ToInt32(command.ExecuteScalar()); }
-                    if (existingAnswers == 0)
+                    using (var command = new SQLiteCommand(
+                        "SELECT id FROM online_frage WHERE external_id=@externalId;",
+                        connection, transaction))
                     {
-                        using (var command = new SQLiteCommand("INSERT INTO online_antwort (frage_id, antwort_text, richtige_antwort) VALUES (@id, @answer, @correct);", connection, transaction))
+                        command.Parameters.AddWithValue("@externalId", externalId);
+                        questionId = Convert.ToInt32(command.ExecuteScalar());
+                    }
+
+                    int existingCount;
+                    int existingCorrect;
+                    using (var command = new SQLiteCommand(
+                        @"SELECT COUNT(*), COALESCE(SUM(richtige_antwort), 0)
+                          FROM online_antwort WHERE frage_id=@id;",
+                        connection, transaction))
+                    {
+                        command.Parameters.AddWithValue("@id", questionId);
+                        using (var reader = command.ExecuteReader())
                         {
-                            command.Parameters.AddWithValue("@id", questionId);
-                            command.Parameters.AddWithValue("@answer", question.CorrectAnswer);
-                            command.Parameters.AddWithValue("@correct", 1);
-                            command.ExecuteNonQuery();
-                            foreach (string answer in question.IncorrectAnswers)
-                            { command.Parameters["@answer"].Value = answer; command.Parameters["@correct"].Value = 0; command.ExecuteNonQuery(); }
+                            reader.Read();
+                            existingCount = reader.GetInt32(0);
+                            existingCorrect = reader.GetInt32(1);
                         }
                     }
-                    using (var command = new SQLiteCommand("UPDATE online_frage SET fetched_at=@fetchedAt, difficulty=@difficulty WHERE id=@id;", connection, transaction))
+
+                    // Repair incomplete or malformed cached answer sets instead of letting gameplay crash.
+                    if (existingCount != 4 || existingCorrect != 1)
+                    {
+                        using (var delete = new SQLiteCommand(
+                            "DELETE FROM online_antwort WHERE frage_id=@id;",
+                            connection, transaction))
+                        {
+                            delete.Parameters.AddWithValue("@id", questionId);
+                            delete.ExecuteNonQuery();
+                        }
+
+                        using (var insert = new SQLiteCommand(
+                            @"INSERT INTO online_antwort (frage_id, antwort_text, richtige_antwort)
+                              VALUES (@id, @answer, @correct);",
+                            connection, transaction))
+                        {
+                            insert.Parameters.AddWithValue("@id", questionId);
+                            insert.Parameters.AddWithValue("@answer", question.CorrectAnswer);
+                            insert.Parameters.AddWithValue("@correct", 1);
+                            insert.ExecuteNonQuery();
+
+                            foreach (string answer in question.IncorrectAnswers)
+                            {
+                                insert.Parameters["@answer"].Value = answer;
+                                insert.Parameters["@correct"].Value = 0;
+                                insert.ExecuteNonQuery();
+                            }
+                        }
+                    }
+
+                    using (var command = new SQLiteCommand(
+                        @"UPDATE online_frage
+                          SET fetched_at=@fetchedAt, difficulty=@difficulty
+                          WHERE id=@id;",
+                        connection, transaction))
                     {
                         command.Parameters.AddWithValue("@fetchedAt", fetchedAt);
                         command.Parameters.AddWithValue("@difficulty", difficulty);
@@ -137,21 +194,47 @@ namespace spiel
             }
         }
 
+        private static bool IsValidOnlineQuestion(TriviaQuestion question)
+        {
+            if (question == null || string.IsNullOrWhiteSpace(question.Question) ||
+                string.IsNullOrWhiteSpace(question.CorrectAnswer) ||
+                question.IncorrectAnswers == null || question.IncorrectAnswers.Count != 3)
+                return false;
+
+            var answers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            answers.Add(question.CorrectAnswer.Trim());
+            foreach (string answer in question.IncorrectAnswers)
+            {
+                if (string.IsNullOrWhiteSpace(answer) || !answers.Add(answer.Trim()))
+                    return false;
+            }
+            return answers.Count == 4;
+        }
+
         public static List<CachedTriviaQuestion> GetCachedOnlineQuestions(string difficulty, bool freshOnly)
         {
             var questions = new List<CachedTriviaQuestion>();
             string cutoff = DateTime.UtcNow.AddHours(-24).ToString("yyyy-MM-ddTHH:mm:ssZ");
-            string sql = "SELECT id, frage_text FROM online_frage WHERE difficulty=@difficulty " + (freshOnly ? "AND fetched_at>=@cutoff " : "") + "ORDER BY fetched_at DESC, RANDOM() LIMIT 10;";
+            string sql = @"SELECT q.id, q.frage_text
+                FROM online_frage q
+                WHERE q.difficulty=@difficulty " +
+                (freshOnly ? "AND q.fetched_at>=@cutoff " : "") +
+                @"AND (SELECT COUNT(*) FROM online_antwort a WHERE a.frage_id=q.id)=4
+                  AND (SELECT COALESCE(SUM(a.richtige_antwort),0) FROM online_antwort a WHERE a.frage_id=q.id)=1
+                ORDER BY q.fetched_at DESC, RANDOM()
+                LIMIT 10;";
             using (var connection = OpenConnection())
             using (var command = new SQLiteCommand(sql, connection))
             {
                 command.Parameters.AddWithValue("@difficulty", difficulty);
                 if (freshOnly) command.Parameters.AddWithValue("@cutoff", cutoff);
                 using (var reader = command.ExecuteReader())
-                    while (reader.Read()) questions.Add(new CachedTriviaQuestion { Id = reader.GetInt32(0), Question = reader.GetString(1) });
+                    while (reader.Read())
+                        questions.Add(new CachedTriviaQuestion { Id = reader.GetInt32(0), Question = reader.GetString(1) });
             }
             return questions;
         }
+
         public static void ValidateBackup(string path)
         {
             if (string.IsNullOrWhiteSpace(path) || !File.Exists(path) || new FileInfo(path).Length == 0)
