@@ -56,12 +56,28 @@ namespace spiel
                 Location = new System.Drawing.Point(370, 475),
                 Font = new System.Drawing.Font("Microsoft Sans Serif", 8F)
             };
+            onlineQuestionsBox.CheckedChanged += onlineQuestionsBox_CheckedChanged;
+            UpdateQuestionSourceControls();
             Controls.Add(difficultyLabel);
             Controls.Add(difficultyBox);
             Controls.Add(onlineQuestionsBox);
             Controls.Add(onlineSourceLabel);
             Controls.Add(restoreButton);
         }
+        private void onlineQuestionsBox_CheckedChanged(object sender, EventArgs e)
+        {
+            UpdateQuestionSourceControls();
+        }
+
+        private void UpdateQuestionSourceControls()
+        {
+            bool offlineSelectionEnabled = !onlineQuestionsBox.Checked;
+            regionGroup.Enabled = offlineSelectionEnabled;
+            typGroup.Enabled = offlineSelectionEnabled;
+            label2.Enabled = offlineSelectionEnabled;
+            label3.Enabled = offlineSelectionEnabled;
+        }
+
         private void label1_Click(object sender, EventArgs e) { }
         private void label3_Click(object sender, EventArgs e) { }
         private void radioButton1_CheckedChanged(object sender, EventArgs e) { }
@@ -257,7 +273,11 @@ namespace spiel
             if (playerName.Length == 0) { MessageBox.Show("Bitte geben Sie einen Namen ein."); return; }
             RadioButton selectedRegion = regionGroup.Controls.OfType<RadioButton>().FirstOrDefault(r => r.Checked);
             RadioButton selectedType = typGroup.Controls.OfType<RadioButton>().FirstOrDefault(r => r.Checked);
-            if (selectedRegion == null || selectedType == null) { MessageBox.Show("Bitte wählen Sie Region und Fragetyp aus."); return; }
+            if (!onlineQuestionsBox.Checked && (selectedRegion == null || selectedType == null))
+            {
+                MessageBox.Show("Bitte wählen Sie Region und Fragetyp aus.");
+                return;
+            }
 
             start.Enabled = false;
             Options.Reset();
@@ -307,6 +327,12 @@ namespace spiel
 
                 if (!Options.onlineMode)
                 {
+                    if (selectedRegion == null || selectedType == null)
+                    {
+                        MessageBox.Show("Die Online-Fragen konnten nicht geladen werden. Bitte wählen Sie für den Offline-Modus eine Region und einen Fragetyp.",
+                            "Offline-Modus", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
                     Options.region = selectedRegion.Name;
                     Options.typ = selectedType.Name;
                     using (var connection = Database.OpenConnection())
