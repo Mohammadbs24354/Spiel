@@ -49,9 +49,17 @@ namespace spiel
                 Font = new System.Drawing.Font("Microsoft Sans Serif", 9F),
                 Checked = false
             };
+            var onlineSourceLabel = new Label
+            {
+                AutoSize = true,
+                Text = "Quelle: OpenTDB | CC BY-SA 4.0",
+                Location = new System.Drawing.Point(370, 475),
+                Font = new System.Drawing.Font("Microsoft Sans Serif", 8F)
+            };
             Controls.Add(difficultyLabel);
             Controls.Add(difficultyBox);
             Controls.Add(onlineQuestionsBox);
+            Controls.Add(onlineSourceLabel);
             Controls.Add(restoreButton);
         }
         private void label1_Click(object sender, EventArgs e) { }
