@@ -142,13 +142,25 @@ namespace spiel
 
         public static void RunParserSelfTest()
         {
-            const string sample = @"{""response_code"":0,""results"":[{""category"":""Geography"",""question"":""What%20is%20the%20capital%20of%20Germany%3F"",""correct_answer"":""Berlin"",""incorrect_answers"":[""Paris"",""Rome"",""Madrid""]}]}";
+            const string sample = @"{""response_code"":0,""results"":[{""category"":""Geography"",""question"":""What%20is%20the%20capital%20of%20Germany%3F"",""correct_answer"":""Berlin"",""incorrect_answers"":[""Paris"",""Rome"",""Madrid""]},{""category"":""Geography"",""question"":""Invalid%20duplicate%20answers"",""correct_answer"":""Berlin"",""incorrect_answers"":[""Paris"",""Paris"",""Madrid""]}]}";
             List<TriviaQuestion> questions = ParseQuestions(sample);
             if (questions.Count != 1 ||
                 questions[0].Question != "What is the capital of Germany?" ||
                 questions[0].CorrectAnswer != "Berlin" ||
                 questions[0].IncorrectAnswers.Count != 3)
                 throw new InvalidOperationException("Der OpenTDB-JSON-Parser-Selbsttest ist fehlgeschlagen.");
+
+            bool rateLimitCodeHandled = false;
+            try
+            {
+                ParseQuestions(@"{""response_code"":5,""results"":[]}");
+            }
+            catch (InvalidOperationException)
+            {
+                rateLimitCodeHandled = true;
+            }
+            if (!rateLimitCodeHandled)
+                throw new InvalidOperationException("Der OpenTDB-Fehlercode-Selbsttest ist fehlgeschlagen.");
         }
 
         private static string Decode(string value)
