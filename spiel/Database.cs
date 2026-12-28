@@ -247,6 +247,49 @@ namespace spiel
 
                 transaction.Rollback();
             }
+            RunOnlineQuestionStorageSelfTest();
+        }
+
+        private static void RunOnlineQuestionStorageSelfTest()
+        {
+            using (var connection = OpenConnection())
+            using (var transaction = connection.BeginTransaction())
+            {
+                using (var command = new SQLiteCommand(
+                    @"INSERT INTO online_frage (external_id, frage_text, category, difficulty, source, fetched_at)
+                      VALUES ('__spiel_smoke_test__', 'Testfrage', 'Geography', 'Mittel', 'Open Trivia Database', '2026-01-01T00:00:00Z');",
+                    connection, transaction))
+                    command.ExecuteNonQuery();
+
+                int questionId;
+                using (var command = new SQLiteCommand(
+                    "SELECT id FROM online_frage WHERE external_id='__spiel_smoke_test__';",
+                    connection, transaction))
+                    questionId = Convert.ToInt32(command.ExecuteScalar());
+
+                using (var command = new SQLiteCommand(
+                    @"INSERT INTO online_antwort (frage_id, antwort_text, richtige_antwort)
+                      VALUES (@id, 'Richtig', 1), (@id, 'Falsch 1', 0), (@id, 'Falsch 2', 0), (@id, 'Falsch 3', 0);",
+                    connection, transaction))
+                {
+                    command.Parameters.AddWithValue("@id", questionId);
+                    command.ExecuteNonQuery();
+                }
+
+                using (var command = new SQLiteCommand(
+                    @"SELECT COUNT(*), SUM(richtige_antwort) FROM online_antwort WHERE frage_id=@id;",
+                    connection, transaction))
+                {
+                    command.Parameters.AddWithValue("@id", questionId);
+                    using (var reader = command.ExecuteReader())
+                    {
+                        if (!reader.Read() || reader.GetInt32(0) != 4 || reader.GetInt32(1) != 1)
+                            throw new InvalidOperationException("Der Online-Fragen-Speichertest ist fehlgeschlagen.");
+                    }
+                }
+
+                transaction.Rollback();
+            }
         }
 
         private static void ValidateSeed(SQLiteConnection connection)
