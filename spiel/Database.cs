@@ -116,7 +116,7 @@ namespace spiel
                         connection, transaction))
                     {
                         command.Parameters.AddWithValue("@externalId", externalId);
-                        command.Parameters.AddWithValue("@question", question.Question);
+                        command.Parameters.AddWithValue("@question", question.Question.Trim());
                         command.Parameters.AddWithValue("@category", question.Category ?? "Geography");
                         command.Parameters.AddWithValue("@difficulty", difficulty);
                         command.Parameters.AddWithValue("@fetchedAt", fetchedAt);
@@ -135,7 +135,9 @@ namespace spiel
                     int existingCount;
                     int existingCorrect;
                     using (var command = new SQLiteCommand(
-                        @"SELECT COUNT(*), COALESCE(SUM(richtige_antwort), 0)
+                        @"SELECT COUNT(*), COALESCE(SUM(richtige_antwort), 0),
+                                 COUNT(DISTINCT LOWER(TRIM(antwort_text))),
+                                 COALESCE(SUM(CASE WHEN TRIM(antwort_text)='' THEN 1 ELSE 0 END), 0)
                           FROM online_antwort WHERE frage_id=@id;",
                         connection, transaction))
                     {
@@ -145,11 +147,13 @@ namespace spiel
                             reader.Read();
                             existingCount = reader.GetInt32(0);
                             existingCorrect = reader.GetInt32(1);
+                            existingDistinct = reader.GetInt32(2);
+                            existingEmpty = reader.GetInt32(3);
                         }
                     }
 
                     // Repair incomplete or malformed cached answer sets instead of letting gameplay crash.
-                    if (existingCount != 4 || existingCorrect != 1)
+                    if (existingCount != 4 || existingCorrect != 1 || existingDistinct != 4 || existingEmpty != 0)
                     {
                         using (var delete = new SQLiteCommand(
                             "DELETE FROM online_antwort WHERE frage_id=@id;",
@@ -171,7 +175,7 @@ namespace spiel
 
                             foreach (string answer in question.IncorrectAnswers)
                             {
-                                insert.Parameters["@answer"].Value = answer;
+                                insert.Parameters["@answer"].Value = answer.Trim();
                                 insert.Parameters["@correct"].Value = 0;
                                 insert.ExecuteNonQuery();
                             }
