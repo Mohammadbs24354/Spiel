@@ -111,7 +111,7 @@ namespace spiel
 
         public static void RunParserSelfTest()
         {
-            const string sample = "{\\"response_code\\":0,\\"results\\":[{\\"category\\":\\"Geography\\",\\"question\\":\\"What%20is%20the%20capital%20of%20Germany%3F\\",\\"correct_answer\\":\\"Berlin\\",\\"incorrect_answers\\":[\\"Paris\\",\\"Rome\\",\\"Madrid\\"]}]}";
+            const string sample = @"{""response_code"":0,""results"":[{""category"":""Geography"",""question"":""What%20is%20the%20capital%20of%20Germany%3F"",""correct_answer"":""Berlin"",""incorrect_answers"":[""Paris"",""Rome"",""Madrid""]}]}";
             List<TriviaQuestion> questions = ParseQuestions(sample);
             if (questions.Count != 1 ||
                 questions[0].Question != "What is the capital of Germany?" ||
