@@ -134,6 +134,8 @@ namespace spiel
 
                     int existingCount;
                     int existingCorrect;
+                    int existingDistinct;
+                    int existingEmpty;
                     using (var command = new SQLiteCommand(
                         @"SELECT COUNT(*), COALESCE(SUM(richtige_antwort), 0),
                                  COUNT(DISTINCT LOWER(TRIM(antwort_text))),
@@ -169,7 +171,7 @@ namespace spiel
                             connection, transaction))
                         {
                             insert.Parameters.AddWithValue("@id", questionId);
-                            insert.Parameters.AddWithValue("@answer", question.CorrectAnswer);
+                            insert.Parameters.AddWithValue("@answer", question.CorrectAnswer.Trim());
                             insert.Parameters.AddWithValue("@correct", 1);
                             insert.ExecuteNonQuery();
 
@@ -225,6 +227,8 @@ namespace spiel
                 (freshOnly ? "AND q.fetched_at>=@cutoff " : "") +
                 @"AND (SELECT COUNT(*) FROM online_antwort a WHERE a.frage_id=q.id)=4
                   AND (SELECT COALESCE(SUM(a.richtige_antwort),0) FROM online_antwort a WHERE a.frage_id=q.id)=1
+                  AND (SELECT COUNT(DISTINCT LOWER(TRIM(a.antwort_text))) FROM online_antwort a WHERE a.frage_id=q.id)=4
+                  AND NOT EXISTS (SELECT 1 FROM online_antwort a WHERE a.frage_id=q.id AND TRIM(a.antwort_text)='')
                 ORDER BY q.fetched_at DESC, RANDOM()
                 LIMIT 10;";
             using (var connection = OpenConnection())
