@@ -1,0 +1,73 @@
+name: Build and package Windows Forms app
+
+on:
+  push:
+    branches:
+      - master
+      - "fix/**"
+      - "feature/**"
+  pull_request:
+    branches:
+      - master
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up MSBuild
+        uses: microsoft/setup-msbuild@v2
+      - name: Restore NuGet packages
+        run: nuget restore spiel/spiel.csproj -PackagesDirectory spiel/packages
+      - name: Build Release
+        run: msbuild spiel/spiel.csproj /m /p:Configuration=Release /p:RestorePackages=false
+      - name: Smoke test local SQLite database
+        shell: pwsh
+        run: |
+          $out = "spiel/bin/Release"
+          $errorFile = Join-Path $out "self-test-error.txt"
+          $successFile = Join-Path $out "self-test-success.txt"
+          $commandFile = Join-Path $out "self-test-command-line.txt"
+          Remove-Item $errorFile, $successFile, $commandFile -ErrorAction SilentlyContinue
+          $process = Start-Process -FilePath "$out/spiel.exe" -ArgumentList "--self-test" -Wait -PassThru
+          if ($process.ExitCode -ne 0) {
+            if (Test-Path $commandFile) { Get-Content $commandFile }
+            if (Test-Path $errorFile) { Get-Content $errorFile }
+            throw "SQLite initialization smoke test failed with exit code $($process.ExitCode)."
+          }
+          if (!(Test-Path $successFile)) { throw "SQLite self-test did not create its success marker." }
+          Remove-Item $successFile -ErrorAction SilentlyContinue
+          $process = Start-Process -FilePath "$out/spiel.exe" -ArgumentList "--self-test" -Wait -PassThru
+          if ($process.ExitCode -ne 0) {
+            if (Test-Path $commandFile) { Get-Content $commandFile }
+            if (Test-Path $errorFile) { Get-Content $errorFile }
+            throw "SQLite persistence/restart smoke test failed with exit code $($process.ExitCode)."
+          }
+          if (!(Test-Path $successFile)) { throw "SQLite restart self-test did not create its success marker." }
+          Remove-Item $errorFile, $successFile, $commandFile -ErrorAction SilentlyContinue
+      - name: Prepare offline portable package
+        shell: pwsh
+        run: |
+          $out = "spiel/bin/Release"
+          if (!(Test-Path "$out/spiel.exe")) { throw "Release EXE was not produced." }
+          New-Item -ItemType Directory -Force -Path "dist/Spiel" | Out-Null
+          Copy-Item "$out/*" "dist/Spiel/" -Recurse -Force
+          Remove-Item "dist/Spiel/spiel.pdb" -ErrorAction SilentlyContinue
+          @(
+            "Spiel - Offline Windows Build",
+            "",
+            "1. Extract the ZIP to a folder on your computer.",
+            "2. Run spiel.exe.",
+            "3. The local database is created automatically at %LocalAppData%\Spiel\spiel.db.",
+            "4. No internet connection or MySQL/MariaDB installation is required.",
+            "",
+            "The database is stored separately from application files so progress survives application updates."
+          ) | Set-Content "dist/Spiel/README.txt" -Encoding UTF8
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Spiel-Windows-Offline
+          path: dist/Spiel
+          if-no-files-found: error
+          retention-days: 30

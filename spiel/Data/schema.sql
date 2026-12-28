@@ -1,0 +1,10 @@
+PRAGMA foreign_keys = ON;
+CREATE TABLE IF NOT EXISTS kontinent (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);
+CREATE TABLE IF NOT EXISTS frage (id INTEGER PRIMARY KEY, frage_text TEXT NOT NULL, kontinent_id INTEGER NOT NULL, typ TEXT NOT NULL CHECK (typ IN ('land','capital')), FOREIGN KEY(kontinent_id) REFERENCES kontinent(id));
+CREATE TABLE IF NOT EXISTS antwort (id INTEGER PRIMARY KEY, antwort_text TEXT NOT NULL, richtige_antwort INTEGER NOT NULL CHECK(richtige_antwort IN (0,1)), frage_id INTEGER NOT NULL, FOREIGN KEY(frage_id) REFERENCES frage(id) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS spieler (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL COLLATE NOCASE UNIQUE);
+CREATE TABLE IF NOT EXISTS ergebnis (id INTEGER PRIMARY KEY AUTOINCREMENT, ergebnis INTEGER NOT NULL, spieler_id INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')), richtige_antworten INTEGER NOT NULL DEFAULT 0, fragen_gesamt INTEGER NOT NULL DEFAULT 10, beste_serie INTEGER NOT NULL DEFAULT 0, achievement TEXT NOT NULL DEFAULT 'Anfänger', region TEXT, typ TEXT, FOREIGN KEY(spieler_id) REFERENCES spieler(id) ON DELETE CASCADE);
+CREATE INDEX IF NOT EXISTS idx_ergebnis_score ON ergebnis(ergebnis DESC, created_at ASC);
+CREATE INDEX IF NOT EXISTS idx_ergebnis_player ON ergebnis(spieler_id, ergebnis DESC);
+CREATE INDEX IF NOT EXISTS idx_frage_region_typ ON frage(kontinent_id, typ);
+CREATE INDEX IF NOT EXISTS idx_antwort_question ON antwort(frage_id);

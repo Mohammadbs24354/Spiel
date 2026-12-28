@@ -1,0 +1,22 @@
+# Visual Studio
+.vs/
+**/.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Build output
+[Bb]in/
+[Oo]bj/
+**/bin/
+**/obj/
+
+# Restored NuGet packages
+packages/
+**/packages/
+
+# Installer/build artifacts
+dist/
+*.msi
+*.zip
