@@ -120,62 +120,71 @@ namespace spiel
             try
             {
                 using (var connection = Database.OpenConnection())
-                using (var command = new SQLiteCommand(
-                    @"SELECT COUNT(*), COALESCE(MAX(e.ergebnis), 0), COALESCE(AVG(e.ergebnis), 0),
-                             COALESCE(SUM(e.richtige_antworten), 0), COALESCE(SUM(e.fragen_gesamt), 0)
-                      FROM ergebnis e
-                      INNER JOIN spieler s ON s.id = e.spieler_id
-                      WHERE s.name = @name COLLATE NOCASE;", connection))
                 {
-                    command.Parameters.AddWithValue("@name", playerName);
-                    using (var reader = command.ExecuteReader())
+                    int games;
+                    int best;
+                    double average;
+                    long correct;
+                    long total;
+
+                    using (var command = new SQLiteCommand(
+                        @"SELECT COUNT(*), COALESCE(MAX(e.ergebnis), 0), COALESCE(AVG(e.ergebnis), 0),
+                                 COALESCE(SUM(e.richtige_antworten), 0), COALESCE(SUM(e.fragen_gesamt), 0)
+                          FROM ergebnis e
+                          INNER JOIN spieler s ON s.id = e.spieler_id
+                          WHERE s.name = @name COLLATE NOCASE;", connection))
                     {
-                        reader.Read();
-                        int games = reader.GetInt32(0);
-                        if (games == 0)
+                        command.Parameters.AddWithValue("@name", playerName);
+                        using (var reader = command.ExecuteReader())
                         {
-                            MessageBox.Show("Für " + playerName + " gibt es noch keine gespeicherten Spiele.",
-                                "Meine Statistik", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                            return;
+                            reader.Read();
+                            games = reader.GetInt32(0);
+                            best = reader.GetInt32(1);
+                            average = reader.GetDouble(2);
+                            correct = reader.GetInt64(3);
+                            total = reader.GetInt64(4);
                         }
-
-                        int best = reader.GetInt32(1);
-                        double average = reader.GetDouble(2);
-                        long correct = reader.GetInt64(3);
-                        long total = reader.GetInt64(4);
-                        double accuracy = total == 0 ? 0 : (double)correct * 100.0 / total;
-                        var recentGames = new List<string>();
-                        using (var historyCommand = new SQLiteCommand(
-                            @"SELECT e.created_at, e.ergebnis, e.richtige_antworten, e.fragen_gesamt, e.achievement, e.difficulty
-                              FROM ergebnis e
-                              INNER JOIN spieler s ON s.id = e.spieler_id
-                              WHERE s.name = @name COLLATE NOCASE
-                              ORDER BY e.created_at DESC, e.id DESC
-                              LIMIT 5;", connection))
-                        {
-                            historyCommand.Parameters.AddWithValue("@name", playerName);
-                            using (var historyReader = historyCommand.ExecuteReader())
-                            {
-                                while (historyReader.Read())
-                                    recentGames.Add(historyReader.GetString(0) + " | " +
-                                        historyReader.GetInt32(1) + " Punkte | " +
-                                        historyReader.GetInt32(2) + "/" +
-                                        historyReader.GetInt32(3) + " richtig | " +
-                                        historyReader.GetString(4) + " | " + historyReader.GetString(5));
-                            }
-                        }
-
-                        MessageBox.Show(
-                            "Spieler: " + playerName + Environment.NewLine +
-                            "Gespielte Runden: " + games + Environment.NewLine +
-                            "Beste Punktzahl: " + best + Environment.NewLine +
-                            "Durchschnitt: " + average.ToString("0.0") + Environment.NewLine +
-                            "Richtige Antworten: " + correct + "/" + total + Environment.NewLine +
-                            "Trefferquote: " + accuracy.ToString("0.0") + "%" +
-                            Environment.NewLine + Environment.NewLine + "Letzte Runden:" +
-                            Environment.NewLine + string.Join(Environment.NewLine, recentGames),
-                            "Meine Statistik", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     }
+
+                    if (games == 0)
+                    {
+                        MessageBox.Show("Für " + playerName + " gibt es noch keine gespeicherten Spiele.",
+                            "Meine Statistik", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        return;
+                    }
+
+                    double accuracy = total == 0 ? 0 : (double)correct * 100.0 / total;
+                    var recentGames = new List<string>();
+                    using (var historyCommand = new SQLiteCommand(
+                        @"SELECT e.created_at, e.ergebnis, e.richtige_antworten, e.fragen_gesamt, e.achievement, e.difficulty
+                          FROM ergebnis e
+                          INNER JOIN spieler s ON s.id = e.spieler_id
+                          WHERE s.name = @name COLLATE NOCASE
+                          ORDER BY e.created_at DESC, e.id DESC
+                          LIMIT 5;", connection))
+                    {
+                        historyCommand.Parameters.AddWithValue("@name", playerName);
+                        using (var historyReader = historyCommand.ExecuteReader())
+                        {
+                            while (historyReader.Read())
+                                recentGames.Add(historyReader.GetString(0) + " | " +
+                                    historyReader.GetInt32(1) + " Punkte | " +
+                                    historyReader.GetInt32(2) + "/" +
+                                    historyReader.GetInt32(3) + " richtig | " +
+                                    historyReader.GetString(4) + " | " + historyReader.GetString(5));
+                        }
+                    }
+
+                    MessageBox.Show(
+                        "Spieler: " + playerName + Environment.NewLine +
+                        "Gespielte Runden: " + games + Environment.NewLine +
+                        "Beste Punktzahl: " + best + Environment.NewLine +
+                        "Durchschnitt: " + average.ToString("0.0") + Environment.NewLine +
+                        "Richtige Antworten: " + correct + "/" + total + Environment.NewLine +
+                        "Trefferquote: " + accuracy.ToString("0.0") + "%" +
+                        Environment.NewLine + Environment.NewLine + "Letzte Runden:" +
+                        Environment.NewLine + string.Join(Environment.NewLine, recentGames),
+                        "Meine Statistik", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
             }
             catch (Exception ex)
@@ -184,7 +193,6 @@ namespace spiel
                     "Speicherfehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
-
 
         private void backup_Click(object sender, EventArgs e)
         {
