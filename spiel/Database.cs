@@ -248,6 +248,7 @@ namespace spiel
                 transaction.Rollback();
             }
             RunOnlineQuestionStorageSelfTest();
+            TriviaApi.RunParserSelfTest();
         }
 
         private static void RunOnlineQuestionStorageSelfTest()
