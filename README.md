@@ -13,6 +13,10 @@ Spiel is a Windows Forms quiz built for .NET Framework 4.7.2.
 - The selected difficulty is saved with each result and shown in recent game history.
 - The database is kept outside the application folder so normal application updates do not overwrite player progress.
 - No internet connection is required to play.
+- Optional online geography mode can retrieve 10 multiple-choice questions from Open Trivia Database (OpenTDB), filtered by the selected difficulty.
+- Online questions and their answer keys are cached in the local SQLite database. Recent cached questions can be used without another API request; if the API is unavailable, the game falls back to cached questions and then to the bundled offline question bank.
+- The online mode is opt-in. The API client uses the public Geography category (ID 22), requires no API key, and requests RFC 3986 URL encoding.
+- Online question source: [Open Trivia Database](https://opentdb.com/). Its question data is provided under the [Creative Commons Attribution-ShareAlike 4.0 International License](https://creativecommons.org/licenses/by-sa/4.0/).
 
 ## Build
 
@@ -32,7 +36,7 @@ Run the executable with:
 spiel.exe --self-test
 ```
 
-The self-test initializes the local database, checks that the question bank is complete, and exits without opening the game window. Running it again checks that initialization does not duplicate the seed data.
+The self-test initializes the local database, checks that the bundled question bank is complete, exercises transactional storage of an online question with four answer choices and one correct answer, and exits without opening the game window. Running it again checks that initialization does not duplicate the seed data.
 
 ## Current content
 
